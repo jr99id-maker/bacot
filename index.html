@@ -20,7 +20,6 @@
                 <h1 class="text-lg font-bold text-slate-900 tracking-tight">ngeBacot!</h1>
             </div>
             <div class="flex items-center space-x-2 sm:space-x-3">
-                <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-medium px-3 py-1.5 rounded-lg hover:bg-orange-100 transition">+ Buat Room</button>
                 <span id="connectionStatus" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Lokal (HP ini)</span>
                 <div id="userSection" class="flex items-center space-x-3"></div>
             </div>
@@ -50,8 +49,10 @@
         <div id="chatView" class="hidden flex flex-col h-[75vh] sm:h-[80vh] bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden w-full">
             <!-- Room Header Info -->
             <div class="bg-slate-50 border-b border-slate-100 px-4 py-2.5 flex justify-between items-center text-xs text-slate-600 font-medium">
-                <span>Room Aktif: <strong id="currentRoomName" class="text-slate-900">Lobby Utama</strong></span>
-                <button onclick="openRoomModal()" class="text-orange-600 hover:underline">Ganti/Buat Room</button>
+                <div class="flex items-center space-x-2">
+                    <span>Room: <strong id="currentRoomName" class="text-slate-900">Lobby Utama</strong></span>
+                </div>
+                <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-medium px-2.5 py-1 rounded-lg hover:bg-orange-100 transition">+ Buat Room</button>
             </div>
 
             <!-- Chat Messages -->

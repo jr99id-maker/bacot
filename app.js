@@ -27,7 +27,7 @@ let defaultConfig = {
             let input = document.getElementById('newRoomInput');
             let roomName = input.value.trim();
             if (!roomName) return;
-            currentRoomId = roomName.toLowerCase().replace(/\s+/g, '-');
+            currentRoomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-');
             let nameEl = document.getElementById('currentRoomName');
             if (nameEl) nameEl.textContent = roomName;
             input.value = '';
