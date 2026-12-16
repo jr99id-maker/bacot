@@ -1,257 +1,195 @@
-const firebaseConfig = {
-            apiKey: "AIzaSyDummyKeyForSandboxEnvironmentOnly12345",
-            authDomain: "ngeba-chat.firebaseapp.com",
-            projectId: "ngeba-chat",
-            storageBucket: "ngeba-chat.appspot.com",
-            messagingSenderId: "1234567890",
-            appId: "1:1234567890:web:abcdef"
+let defaultConfig = {
+            apiKey: "AIzaSyBRLHfdDguQoZjJZ1Uca7uR7t2NfMU30nQ",
+            authDomain: "chat-ce031.firebaseapp.com",
+            projectId: "chat-ce031",
+            storageBucket: "chat-ce031.firebasestorage.app",
+            messagingSenderId: "2844690507",
+            appId: "1:2844690507:web:f48100419452d82208a5ce",
+            measurementId: "G-F347P0E54J"
         };
 
         let app, db, auth, currentUser = null;
-        let currentRoomId = null;
         let unsubscribeMessages = null;
+        let memoryStorage = {};
 
-        window.addEventListener('DOMContentLoaded', () => {
+        function safeGetItem(key) {
             try {
-                app = window.firebaseApp.initializeApp(firebaseConfig);
-                db = window.firebaseApp.getFirestore(app);
-                auth = window.firebaseApp.getAuth(app);
-
-                window.firebaseApp.onAuthStateChanged(auth, (user) => {
-                    if (user) {
-                        currentUser = user;
-                        showRoomList();
-                        renderAuthHeader();
-                    } else {
-                        currentUser = null;
-                        showLogin();
-                        renderAuthHeader();
-                    }
-                });
+                return localStorage.getItem(key);
             } catch (e) {
-                console.log("Firebase initialized in mock/fallback mode:", e);
-                showLogin();
-                renderAuthHeader();
+                return memoryStorage[key] || null;
             }
-        });
+        }
 
-        function renderAuthHeader() {
-            const authHeader = document.getElementById('authHeader');
-            if (currentUser) {
-                authHeader.innerHTML = `
-                    <div class="flex items-center space-x-2">
-                        <img src="${currentUser.photoURL || 'https://via.placeholder.com/32'}" alt="Avatar" class="w-8 h-8 rounded-full object-cover border border-slate-200">
-                        <span class="text-xs font-medium text-slate-700 hidden sm:inline">${currentUser.displayName || 'User'}</span>
-                        <button onclick="logout()" class="text-xs text-slate-400 hover:text-red-500 font-medium px-2 py-1 transition">Keluar</button>
-                    </div>
-                `;
+        function safeSetItem(key, value) {
+            memoryStorage[key] = value;
+            try {
+                localStorage.setItem(key, value);
+            } catch (e) {}
+        }
+
+        function updateConnectionStatus(isOnline) {
+            let badge = document.getElementById('connectionStatus');
+            if (!badge) return;
+            if (isOnline) {
+                badge.textContent = 'Online · Firebase';
+                badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
             } else {
-                authHeader.innerHTML = '';
+                badge.textContent = 'Lokal (HP ini)';
+                badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
             }
         }
 
-        async function loginWithGoogle() {
-            try {
-                const provider = new window.firebaseApp.GoogleAuthProvider();
-                await window.firebaseApp.signInWithPopup(auth, provider);
-            } catch (error) {
-                console.log("Login popup dibatalkan atau simulasi mode lokal:", error);
-                currentUser = {
-                    uid: "local-user-123",
-                    displayName: "Pengguna Tamu",
-                    photoURL: "https://api.dicebear.com/7.x/avataaars/svg?seed=Tamu"
-                };
-                showRoomList();
-                renderAuthHeader();
+        function getConfig() {
+            return defaultConfig;
+        }
+
+        async function initApp() {
+            let cfg = getConfig();
+            if (!window.firebaseApp) {
+                setTimeout(initApp, 500);
+                return;
             }
-        }
-
-        async function logout() {
-            try {
-                await window.firebaseApp.signOut(auth);
-            } catch (e) {
-                currentUser = null;
-                showLogin();
-                renderAuthHeader();
-            }
-        }
-
-        function showLogin() {
-            document.getElementById('loginView').classList.remove('hidden');
-            document.getElementById('roomListView').classList.add('hidden');
-            document.getElementById('chatRoomView').classList.add('hidden');
-        }
-
-        async function showRoomList() {
-            document.getElementById('loginView').classList.add('hidden');
-            document.getElementById('roomListView').classList.remove('hidden');
-            document.getElementById('chatRoomView').classList.add('hidden');
-            loadRooms();
-        }
-
-        function openCreateRoomModal() {
-            document.getElementById('createRoomModal').classList.remove('hidden');
-            document.getElementById('roomNameInput').focus();
-        }
-
-        function closeCreateRoomModal() {
-            document.getElementById('createRoomModal').classList.add('hidden');
-            document.getElementById('roomNameInput').value = '';
-        }
-
-        async function createRoom(event) {
-            event.preventDefault();
-            const roomName = document.getElementById('roomNameInput').value.trim();
-            if (!roomName) return;
 
             try {
-                await window.firebaseApp.addDoc(window.firebaseApp.collection(db, "rooms"), {
-                    name: roomName,
-                    createdAt: window.firebaseApp.serverTimestamp(),
-                    createdBy: currentUser.uid
+                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, onSnapshot } = window.firebaseApp;
+                
+                app = initializeApp(cfg);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                updateConnectionStatus(true);
+
+                // Cek hasil redirect jika sebelumnya menggunakan metode redirect
+                getRedirectResult(auth).catch((e) => {
+                    console.error("Redirect Error:", e);
                 });
-                closeCreateRoomModal();
-                loadRooms();
-            } catch (e) {
-                console.log("Simulasi tambah room lokal:", e);
-                closeCreateRoomModal();
-                const container = document.getElementById('roomsContainer');
-                const div = document.createElement('div');
-                div.className = "flex justify-between items-center p-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl transition cursor-pointer border border-slate-100";
-                div.innerHTML = `
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-800">${roomName}</h4>
-                        <p class="text-[10px] text-slate-400">Dibuat oleh ${currentUser.displayName}</p>
-                    </div>
-                    <span class="text-xs bg-orange-500 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">Gabung</span>
-                `;
-                div.onclick = () => enterRoom('local-room-' + Date.now(), roomName);
-                container.prepend(div);
-            }
-        }
 
-        async function loadRooms() {
-            const container = document.getElementById('roomsContainer');
-            container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Memuat daftar room...</p>';
-
-            try {
-                const querySnapshot = await window.firebaseApp.getDocs(window.firebaseApp.collection(db, "rooms"));
-                container.innerHTML = '';
-                if (querySnapshot.empty) {
-                    container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Belum ada room. Buat room pertamamu!</p>';
-                    return;
-                }
-                querySnapshot.forEach((docSnap) => {
-                    const room = docSnap.data();
-                    const roomId = docSnap.id;
-                    appendRoomElement(container, roomId, room.name);
-                });
-            } catch (e) {
-                console.log("Gagal memuat dari Firestore, tampilkan data contoh:", e);
-                container.innerHTML = '';
-                appendRoomElement(container, 'room-1', 'Lobi Utama ngeBacot!');
-                appendRoomElement(container, 'room-2', 'Ngobrol Santai & Coding');
-            }
-        }
-
-        function appendRoomElement(container, roomId, roomName) {
-            const div = document.createElement('div');
-            div.className = "flex justify-between items-center p-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl transition cursor-pointer border border-slate-100";
-            div.innerHTML = `
-                <div>
-                    <h4 class="text-xs font-bold text-slate-800">${roomName}</h4>
-                    <p class="text-[10px] text-slate-400">Ketuk untuk bergabung</p>
-                </div>
-                <span class="text-xs bg-orange-500 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">Gabung</span>
-            `;
-            div.onclick = () => enterRoom(roomId, roomName);
-            container.appendChild(div);
-        }
-
-        function enterRoom(roomId, roomName) {
-            currentRoomId = roomId;
-            document.getElementById('roomListView').classList.add('hidden');
-            document.getElementById('chatRoomView').classList.remove('hidden');
-            document.getElementById('currentRoomTitle').textContent = roomName;
-            loadMessages();
-        }
-
-        function leaveRoom() {
-            if (unsubscribeMessages) {
-                unsubscribeMessages();
-                unsubscribeMessages = null;
-            }
-            currentRoomId = null;
-            showRoomList();
-        }
-
-        function loadMessages() {
-            const container = document.getElementById('messagesContainer');
-            container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Memuat pesan...</p>';
-
-            try {
-                unsubscribeMessages = window.firebaseApp.onSnapshot(window.firebaseApp.collection(db, "rooms", currentRoomId, "messages"), (snapshot) => {
-                    container.innerHTML = '';
-                    if (snapshot.empty) {
-                        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Belum ada pesan di room ini. Yuk mulai ngobrol!</p>';
-                        return;
+                window.loginWithGoogle = async function() {
+                    let provider = new GoogleAuthProvider();
+                    try {
+                        await signInWithPopup(auth, provider);
+                    } catch(e) {
+                        console.warn("Popup gagal/ditutup, beralih ke Redirect...", e);
+                        try {
+                            await signInWithRedirect(auth, provider);
+                        } catch(err) {
+                            console.error("Login Redirect Error:", err);
+                            alert("Gagal Login Google (" + err.code + "): " + err.message);
+                        }
                     }
-                    snapshot.forEach((doc) => {
-                        const msg = doc.data();
-                        appendMessageElement(container, msg);
-                    });
-                    container.scrollTop = container.scrollHeight;
+                };
+
+                window.logout = async function() {
+                    try {
+                        await signOut(auth);
+                    } catch(e) {
+                        console.error(e);
+                    }
+                };
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    let userSection = document.getElementById('userSection');
+                    let loginView = document.getElementById('loginView');
+                    let chatView = document.getElementById('chatView');
+
+                    if (user) {
+                        userSection.innerHTML = `
+                            <div class="flex items-center space-x-2">
+                                <img src="${user.photoURL || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200">
+                                <span class="text-xs font-semibold text-slate-700 hidden sm:inline">${user.displayName}</span>
+                                <button onclick="logout()" class="text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">Keluar</button>
+                            </div>
+                        `;
+                        loginView.classList.add('hidden');
+                        chatView.classList.remove('hidden');
+                        loadMessages();
+                    } else {
+                        userSection.innerHTML = '';
+                        loginView.classList.remove('hidden');
+                        chatView.classList.add('hidden');
+                        if (unsubscribeMessages) unsubscribeMessages();
+                    }
                 });
-            } catch (e) {
-                console.log("Realtime listener gagal, menggunakan mode dummy pesan:", e);
-                container.innerHTML = `
-                    <div class="flex items-start space-x-2">
-                        <div class="w-7 h-7 bg-orange-200 text-orange-600 rounded-full flex items-center justify-center text-xs font-bold">T</div>
-                        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 max-w-[80%]">
-                            <p class="text-[10px] font-bold text-orange-500 mb-0.5">Sistem</p>
-                            <p class="text-xs text-slate-800">Selamat datang di room obrolan! Silakan ketik pesan di bawah.</p>
+
+            } catch(e) {
+                console.error("Gagal inisialisasi Firebase:", e);
+                updateConnectionStatus(false);
+            }
+        }
+
+        window.sendMessage = async function(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+            let input = document.getElementById('messageInput');
+            let text = input.value.trim();
+            if (!text) return;
+
+            try {
+                let { collection, addDoc } = window.firebaseApp;
+                await addDoc(collection(db, "messages"), {
+                    text: text,
+                    uid: currentUser.uid,
+                    name: currentUser.displayName,
+                    photo: currentUser.photoURL || '',
+                    createdAt: Date.now()
+                });
+                input.value = '';
+            } catch(e) {
+                alert("Gagal kirim pesan: " + e.message);
+            }
+        };
+
+        function renderMessagesList(docs) {
+            let msgContainer = document.getElementById('chatMessages');
+            let html = '';
+            if (!docs || docs.length === 0) {
+                msgContainer.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada bacotan nih. Mulai ngobrol yuk!</div>`;
+                return;
+            }
+
+            docs.forEach(m => {
+                let isMe = currentUser && m.uid === currentUser.uid;
+                html += `
+                    <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
+                        <img src="${m.photo || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0">
+                        <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-orange-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-4 py-2.5 shadow-sm">
+                            <div class="text-[10px] opacity-75 mb-0.5 font-medium">${m.name || 'Anonim'}</div>
+                            <div class="text-sm break-words">${escapeHtml(m.text)}</div>
                         </div>
                     </div>
                 `;
+            });
+            msgContainer.innerHTML = html;
+            msgContainer.scrollTop = msgContainer.scrollHeight;
+        }
+
+        function loadMessages() {
+            let { collection, onSnapshot } = window.firebaseApp;
+            let cached = safeGetItem('ngebacot_messages_backup');
+            if (cached) {
+                try {
+                    renderMessagesList(JSON.parse(cached));
+                } catch (e) {}
             }
+
+            if (unsubscribeMessages) unsubscribeMessages();
+            unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
+                let docs = [];
+                snapshot.forEach(docSnap => {
+                    docs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                docs.sort((a, b) => a.createdAt - b.createdAt);
+                safeSetItem('ngebacot_messages_backup', JSON.stringify(docs));
+                updateConnectionStatus(true);
+                renderMessagesList(docs);
+            }, () => {
+                updateConnectionStatus(false);
+            });
         }
 
-        function appendMessageElement(container, msg) {
-            const isMe = currentUser && msg.uid === currentUser.uid;
-            const div = document.createElement('div');
-            div.className = `flex items-start space-x-2 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}`;
-            div.innerHTML = `
-                <img src="${msg.photoURL || 'https://via.placeholder.com/28'}" alt="Avatar" class="w-7 h-7 rounded-full object-cover border border-slate-200">
-                <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 max-w-[75%] ${isMe ? 'bg-orange-50 border-orange-100' : ''}">
-                    <p class="text-[10px] font-bold ${isMe ? 'text-orange-600' : 'text-slate-600'} mb-0.5">${msg.displayName}</p>
-                    <p class="text-xs text-slate-800 break-words">${msg.text}</p>
-                </div>
-            `;
-            container.appendChild(div);
+        function escapeHtml(text) {
+            let map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
         }
 
-        async function sendMessage(event) {
-            event.preventDefault();
-            const input = document.getElementById('messageInput');
-            const text = input.value.trim();
-            if (!text || !currentUser) return;
-
-            const messageData = {
-                text: text,
-                uid: currentUser.uid,
-                displayName: currentUser.displayName || 'Tamu',
-                photoURL: currentUser.photoURL || '',
-                createdAt: window.firebaseApp.serverTimestamp()
-            };
-
-            input.value = '';
-
-            try {
-                await window.firebaseApp.addDoc(window.firebaseApp.collection(db, "rooms", currentRoomId, "messages"), messageData);
-            } catch (e) {
-                console.log("Gagal kirim ke Firestore, tambahkan secara lokal:", e);
-                const container = document.getElementById('messagesContainer');
-                appendMessageElement(container, messageData);
-                container.scrollTop = container.scrollHeight;
-            }
-        }
+        window.onload = initApp;
