@@ -25,6 +25,7 @@ let defaultConfig = {
 
         window.createNewRoom = function() {
             let input = document.getElementById('newRoomInput');
+            if (!input) return;
             let roomName = input.value.trim();
             if (!roomName) return;
             currentRoomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-');
