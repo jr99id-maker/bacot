@@ -189,8 +189,7 @@ let defaultConfig = {
                 safeSetItem('ngebacot_messages_backup', JSON.stringify(docs));
                 updateConnectionStatus(true);
                 renderMessagesList(docs);
-            }, (err) => {
-                console.error("Firestore error:", err);
+            }, () => {
                 updateConnectionStatus(false);
             });
         }
