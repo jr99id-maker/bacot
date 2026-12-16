@@ -40,7 +40,7 @@ let defaultConfig = {
             input.value = '';
             closeRoomModal();
             renderRoomList();
-            switchRoom(roomId, roomName);
+            // Room baru masuk ke daftar pilihan grup, tidak langsung dipindah otomatis agar user bisa bebas memilih
         };
 
         window.switchRoom = function(roomId, roomName) {
