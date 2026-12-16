@@ -29,7 +29,7 @@ let defaultConfig = {
             if (!input) return;
             let roomName = input.value.trim();
             if (!roomName) return;
-            let roomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            let roomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Date.now().toString().slice(-4);
             
             // Cek apakah room sudah ada di list
             if (!activeRooms.some(r => r.id === roomId)) {
@@ -40,7 +40,7 @@ let defaultConfig = {
             input.value = '';
             closeRoomModal();
             renderRoomList();
-            switchRoom(roomId, roomName);
+            // Tidak memaksa masuk otomatis, user bisa memilih dari list room (seperti grup WA)
         };
 
         window.switchRoom = function(roomId, roomName) {
