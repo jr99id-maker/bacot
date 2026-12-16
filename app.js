@@ -81,7 +81,6 @@ let defaultConfig = {
                 auth = getAuth(app);
                 updateConnectionStatus(true);
 
-                // Cek hasil redirect jika sebelumnya menggunakan metode redirect
                 getRedirectResult(auth).catch((e) => {
                     console.error("Redirect Error:", e);
                 });
@@ -154,6 +153,7 @@ let defaultConfig = {
                     uid: currentUser.uid,
                     name: currentUser.displayName,
                     photo: currentUser.photoURL || '',
+                    roomId: currentRoomId,
                     createdAt: Date.now()
                 });
                 input.value = '';
@@ -166,7 +166,7 @@ let defaultConfig = {
             let msgContainer = document.getElementById('chatMessages');
             let html = '';
             if (!docs || docs.length === 0) {
-                msgContainer.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada bacotan nih. Mulai ngobrol yuk!</div>`;
+                msgContainer.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada bacotan nih di room ini. Mulai ngobrol yuk!</div>`;
                 return;
             }
 
@@ -187,26 +187,46 @@ let defaultConfig = {
         }
 
         function loadMessages() {
-            let { collection, onSnapshot } = window.firebaseApp;
-            let cached = safeGetItem('ngebacot_messages_backup');
+            let { collection, onSnapshot, query, where } = window.firebaseApp;
+            let cached = safeGetItem('ngebacot_messages_backup_' + currentRoomId);
             if (cached) {
                 try {
                     renderMessagesList(JSON.parse(cached));
                 } catch (e) {}
+            } else {
+                renderMessagesList([]);
             }
 
             if (unsubscribeMessages) unsubscribeMessages();
-            unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
+            
+            let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
+            
+            unsubscribeMessages = onSnapshot(q, (snapshot) => {
                 let docs = [];
                 snapshot.forEach(docSnap => {
                     docs.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 docs.sort((a, b) => a.createdAt - b.createdAt);
-                safeSetItem('ngebacot_messages_backup', JSON.stringify(docs));
+                safeSetItem('ngebacot_messages_backup_' + currentRoomId, JSON.stringify(docs));
                 updateConnectionStatus(true);
                 renderMessagesList(docs);
-            }, () => {
-                updateConnectionStatus(false);
+            }, (err) => {
+                console.warn("Query with where failed, fallback to all messages:", err);
+                // Fallback jika index firestore belum ada
+                unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
+                    let docs = [];
+                    snapshot.forEach(docSnap => {
+                        let data = docSnap.data();
+                        if (!data.roomId || data.roomId === currentRoomId) {
+                            docs.push({ id: docSnap.id, ...data });
+                        }
+                    });
+                    docs.sort((a, b) => a.createdAt - b.createdAt);
+                    updateConnectionStatus(true);
+                    renderMessagesList(docs);
+                }, () => {
+                    updateConnectionStatus(false);
+                });
             });
         }
 
