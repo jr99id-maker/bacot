@@ -6,4 +6,5 @@ Aplikasi web dibuat dengan **ratakiri studio**.
 - `index.html`
 - `styles.css`
 - `app.js`
+- `app.module.js`
 - `.nojekyll`
