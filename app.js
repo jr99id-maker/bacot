@@ -26,17 +26,15 @@ let defaultConfig = {
 
         window.createNewRoom = function() {
             let input = document.getElementById('newRoomInput');
-            let typeSelect = document.getElementById('newRoomType');
             if (!input || !currentUser) return;
             let roomName = input.value.trim();
             if (!roomName) return;
             let roomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Date.now().toString().slice(-4);
-            let roomType = typeSelect ? typeSelect.value : 'public';
             
             let newRoomData = { 
                 id: roomId, 
                 name: roomName, 
-                type: roomType, 
+                type: 'public', 
                 creatorUid: currentUser.uid, 
                 admins: [currentUser.uid] 
             };
@@ -48,12 +46,97 @@ let defaultConfig = {
 
             input.value = '';
             closeRoomModal();
+            switchRoom(roomId, roomName);
             renderRoomList();
         };
 
-        window.deleteRoom = function(roomId) {
+        window.openRoomSettings = function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            if (!r || !currentUser || r.creatorUid !== currentUser.uid) {
+                alert("Hanya pembuat room yang dapat mengatur room ini.");
+                return;
+            }
+            let nameEl = document.getElementById('settingsRoomName');
+            let typeEl = document.getElementById('settingsRoomType');
+            if (nameEl) nameEl.textContent = "Room: " + r.name;
+            if (typeEl) typeEl.value = r.type || 'public';
+            renderAdminList(r);
+            let modal = document.getElementById('roomSettingsModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        window.closeRoomSettingsModal = function() {
+            let modal = document.getElementById('roomSettingsModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        window.saveRoomSettings = function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            let typeEl = document.getElementById('settingsRoomType');
+            if (!r) return;
+            r.type = typeEl ? typeEl.value : 'public';
+            saveRoomList();
+            closeRoomSettingsModal();
+            renderRoomList();
+            alert("Pengaturan room berhasil disimpan!");
+        }
+
+        window.addRoomAdmin = function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            let uidInput = document.getElementById('newAdminUid');
+            if (!r || !uidInput) return;
+            let uid = uidInput.value.trim();
+            if (!uid) return;
+            if (!r.admins) r.admins = [r.creatorUid];
+            if (!r.admins.includes(uid)) {
+                r.admins.push(uid);
+                saveRoomList();
+                renderAdminList(r);
+                uidInput.value = '';
+            }
+        }
+
+        window.removeRoomAdmin = function(uid) {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            if (!r || uid === r.creatorUid) return;
+            r.admins = r.admins.filter(a => a !== uid);
+            saveRoomList();
+            renderAdminList(r);
+        }
+
+        function renderAdminList(r) {
+            let container = document.getElementById('adminListDisplay');
+            if (!container) return;
+            let admins = r.admins || [r.creatorUid];
+            let html = '<div class="font-semibold text-slate-700">Daftar Admin:</div>';
+            admins.forEach(adm => {
+                let isCreator = adm === r.creatorUid;
+                html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded"><span>${adm} ${isCreator ? '(Pembuat)' : ''}</span>${!isCreator ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700">×</button>` : ''}</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        window.deleteCurrentActiveRoom = function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            if (!r || !currentUser || r.creatorUid !== currentUser.uid) {
+                alert("Hanya pembuat room yang dapat menghapus room ini.");
+                return;
+            }
             if (!confirm("Yakin ingin menghapus room ini?")) return;
-            activeRooms = activeRooms.filter(r => r.id !== roomId);
+            activeRooms = activeRooms.filter(x => x.id !== currentRoomId);
+            saveRoomList();
+            closeRoomSettingsModal();
+            switchRoom('lobby', 'Lobby Utama');
+        }
+
+        window.deleteRoom = function(roomId) {
+            let r = activeRooms.find(x => x.id === roomId);
+            if (!r || !currentUser || r.creatorUid !== currentUser.uid) {
+                alert("Hanya pembuat room yang dapat menghapus room ini.");
+                return;
+            }
+            if (!confirm("Yakin ingin menghapus room ini?")) return;
+            activeRooms = activeRooms.filter(x => x.id !== roomId);
             saveRoomList();
             if (currentRoomId === roomId) {
                 switchRoom('lobby', 'Lobby Utama');
@@ -103,10 +186,11 @@ let defaultConfig = {
                     ? 'room-btn px-3 py-1.5 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1' 
                     : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1';
                 
-                let isCreatorOrAdmin = currentUser && r.creatorUid === currentUser.uid;
-                let deleteBtn = (isCreatorOrAdmin && r.id !== 'lobby') ? `<span onclick="event.stopPropagation(); deleteRoom('${r.id}')" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold">×</span>` : '';
+                let isCreator = currentUser && r.creatorUid === currentUser.uid;
+                let settingsBtn = (isActive && isCreator && r.id !== 'lobby') ? `<button onclick="event.stopPropagation(); openRoomSettings()" class="ml-1 text-[10px] bg-black/20 hover:bg-black/30 px-1.5 py-0.5 rounded">⚙️</button>` : '';
+                let deleteBtn = (isCreator && r.id !== 'lobby') ? `<span onclick="event.stopPropagation(); deleteRoom('${r.id}')" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold">×</span>` : '';
                 
-                html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${deleteBtn}</button>`;
+                html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${settingsBtn}${deleteBtn}</button>`;
             });
             container.innerHTML = html;
         }
