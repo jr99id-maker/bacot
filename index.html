@@ -48,11 +48,15 @@
         <!-- Chat View -->
         <div id="chatView" class="hidden flex flex-col h-[75vh] sm:h-[80vh] bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden w-full">
             <!-- Room Header Info -->
-            <div class="bg-slate-50 border-b border-slate-100 px-4 py-2.5 flex justify-between items-center text-xs text-slate-600 font-medium">
-                <div class="flex items-center space-x-2">
+            <div class="bg-slate-50 border-b border-slate-100 px-4 py-2.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs text-slate-600 font-medium">
+                <div class="flex items-center space-x-2 w-full sm:w-auto justify-between sm:justify-start">
                     <span>Room: <strong id="currentRoomName" class="text-slate-900">Lobby Utama</strong></span>
+                    <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-medium px-2.5 py-1 rounded-lg hover:bg-orange-100 transition sm:hidden">+ Buat Room</button>
                 </div>
-                <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-medium px-2.5 py-1 rounded-lg hover:bg-orange-100 transition">+ Buat Room</button>
+                <div id="roomListContainer" class="flex items-center space-x-1.5 overflow-x-auto w-full sm:w-auto py-1">
+                    <button onclick="switchRoom('lobby', 'Lobby Utama')" data-room="lobby" class="room-btn px-2.5 py-1 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition">Lobby Utama</button>
+                </div>
+                <button onclick="openRoomModal()" class="hidden sm:inline-block text-xs bg-orange-50 text-orange-600 font-medium px-2.5 py-1 rounded-lg hover:bg-orange-100 transition shrink-0">+ Buat Room</button>
             </div>
 
             <!-- Chat Messages -->

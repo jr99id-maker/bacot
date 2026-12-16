@@ -12,6 +12,7 @@ let defaultConfig = {
         let unsubscribeMessages = null;
         let currentRoomId = "lobby";
         let memoryStorage = {};
+        let activeRooms = [{ id: 'lobby', name: 'Lobby Utama' }];
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -28,13 +29,64 @@ let defaultConfig = {
             if (!input) return;
             let roomName = input.value.trim();
             if (!roomName) return;
-            currentRoomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-');
-            let nameEl = document.getElementById('currentRoomName');
-            if (nameEl) nameEl.textContent = roomName;
+            let roomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            
+            // Cek apakah room sudah ada di list
+            if (!activeRooms.some(r => r.id === roomId)) {
+                activeRooms.push({ id: roomId, name: roomName });
+                saveRoomList();
+            }
+
             input.value = '';
             closeRoomModal();
+            renderRoomList();
+            switchRoom(roomId, roomName);
+        };
+
+        window.switchRoom = function(roomId, roomName) {
+            currentRoomId = roomId;
+            let nameEl = document.getElementById('currentRoomName');
+            if (nameEl) nameEl.textContent = roomName;
+            
+            // Update active style di tombol room
+            document.querySelectorAll('.room-btn').forEach(btn => {
+                if (btn.getAttribute('data-room') === roomId) {
+                    btn.className = 'room-btn px-2.5 py-1 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition';
+                } else {
+                    btn.className = 'room-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition';
+                }
+            });
+
             loadMessages();
         };
+
+        function saveRoomList() {
+            safeSetItem('ngebacot_rooms_list', JSON.stringify(activeRooms));
+        }
+
+        function loadRoomList() {
+            let saved = safeGetItem('ngebacot_rooms_list');
+            if (saved) {
+                try {
+                    activeRooms = JSON.parse(saved);
+                } catch(e) {}
+            }
+            renderRoomList();
+        }
+
+        function renderRoomList() {
+            let container = document.getElementById('roomListContainer');
+            if (!container) return;
+            let html = '';
+            activeRooms.forEach(r => {
+                let isActive = r.id === currentRoomId;
+                let btnClass = isActive 
+                    ? 'room-btn px-2.5 py-1 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition' 
+                    : 'room-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition';
+                html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}">${r.name}</button>`;
+            });
+            container.innerHTML = html;
+        }
 
         function safeGetItem(key) {
             try {
@@ -125,6 +177,7 @@ let defaultConfig = {
                         `;
                         loginView.classList.add('hidden');
                         chatView.classList.remove('hidden');
+                        loadRoomList();
                         loadMessages();
                     } else {
                         userSection.innerHTML = '';
