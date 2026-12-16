@@ -124,45 +124,6 @@ let defaultConfig = {
             }
         }
 
-        // Tambahan fitur Room, Undangan, dan Kick User
-        let currentRoomId = "general";
-        let roomAdmins = {};
-
-        function getRoomFromUrl() {
-            let params = new URLSearchParams(window.location.search);
-            let room = params.get('room');
-            if (room) {
-                currentRoomId = room;
-            }
-        }
-
-        window.copyInviteLink = function() {
-            let inviteUrl = window.location.origin + window.location.pathname + "?room=" + currentRoomId;
-            navigator.clipboard.writeText(inviteUrl).then(() => {
-                alert("Link undangan berhasil disalin! Bagikan ke temanmu.");
-            }).catch(err => {
-                alert("Gagal menyalin link: " + err);
-            });
-        };
-
-        window.kickUser = async function(targetUid) {
-            if (!confirm("Yakin ingin mengeluarkan pengguna ini dari room?")) return;
-            try {
-                // Tandai user ter-kick atau hapus partisipasi room (simulasi sederhana di data message/room)
-                let { collection, addDoc } = window.firebaseApp;
-                await addDoc(collection(db, "messages"), {
-                    text: `[Sistem]: Pengguna dengan ID ${targetUid} telah dikeluarkan dari room oleh Admin/Owner.`,
-                    uid: "system",
-                    name: "Sistem",
-                    photo: "",
-                    createdAt: Date.now()
-                });
-                alert("Pengguna berhasil dikeluarkan.");
-            } catch(e) {
-                alert("Gagal melakukan kick: " + e.message);
-            }
-        };
-
         window.sendMessage = async function(e) {
             e.preventDefault();
             if (!currentUser) return;
@@ -177,7 +138,6 @@ let defaultConfig = {
                     uid: currentUser.uid,
                     name: currentUser.displayName,
                     photo: currentUser.photoURL || '',
-                    room: currentRoomId,
                     createdAt: Date.now()
                 });
                 input.value = '';
