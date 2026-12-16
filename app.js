@@ -10,7 +10,30 @@ let defaultConfig = {
 
         let app, db, auth, currentUser = null;
         let unsubscribeMessages = null;
+        let currentRoomId = "lobby";
         let memoryStorage = {};
+
+        window.openRoomModal = function() {
+            let modal = document.getElementById('roomModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        window.closeRoomModal = function() {
+            let modal = document.getElementById('roomModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        window.createNewRoom = function() {
+            let input = document.getElementById('newRoomInput');
+            let roomName = input.value.trim();
+            if (!roomName) return;
+            currentRoomId = roomName.toLowerCase().replace(/\s+/g, '-');
+            let nameEl = document.getElementById('currentRoomName');
+            if (nameEl) nameEl.textContent = roomName;
+            input.value = '';
+            closeRoomModal();
+            loadMessages();
+        };
 
         function safeGetItem(key) {
             try {
