@@ -9,18 +9,22 @@ let defaultConfig = {
         };
 
         let app, db, auth, currentUser = null;
-        let currentRoomId = null;
         let unsubscribeMessages = null;
-        let unsubscribeRooms = null;
         let memoryStorage = {};
 
         function safeGetItem(key) {
-            try { return localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
+            try {
+                return localStorage.getItem(key);
+            } catch (e) {
+                return memoryStorage[key] || null;
+            }
         }
 
         function safeSetItem(key, value) {
             memoryStorage[key] = value;
-            try { localStorage.setItem(key, value); } catch (e) {}
+            try {
+                localStorage.setItem(key, value);
+            } catch (e) {}
         }
 
         function updateConnectionStatus(isOnline) {
@@ -35,7 +39,9 @@ let defaultConfig = {
             }
         }
 
-        function getConfig() { return defaultConfig; }
+        function getConfig() {
+            return defaultConfig;
+        }
 
         async function initApp() {
             let cfg = getConfig();
@@ -45,33 +51,52 @@ let defaultConfig = {
             }
 
             try {
-                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } = window.firebaseApp;
+                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, onSnapshot } = window.firebaseApp;
                 
                 app = initializeApp(cfg);
                 db = getFirestore(app);
                 auth = getAuth(app);
                 updateConnectionStatus(true);
 
-                getRedirectResult(auth).catch((e) => { console.error("Redirect Error:", e); });
+                // Cek hasil redirect jika sebelumnya menggunakan metode redirect
+                getRedirectResult(auth).catch((e) => {
+                    console.error("Redirect Error:", e);
+                    if (e.code === 'auth/unauthorized-domain') {
+                        alert("Domain belum diizinkan! Tambahkan domain ini ke Firebase Console > Authentication > Settings > Authorized domains:\n\n" + window.location.hostname);
+                    }
+                });
 
                 window.loginWithGoogle = async function() {
                     let provider = new GoogleAuthProvider();
                     try {
                         await signInWithPopup(auth, provider);
                     } catch(e) {
-                        try { await signInWithRedirect(auth, provider); } catch(err) { alert("Gagal Login Google: " + err.message); }
+                        if (e.code === 'auth/unauthorized-domain') {
+                            alert("Domain belum diizinkan! Tambahkan domain ini ke Firebase Console > Authentication > Settings > Authorized domains:\n\n" + window.location.hostname);
+                            return;
+                        }
+                        console.warn("Popup gagal/ditutup, beralih ke Redirect...", e);
+                        try {
+                            await signInWithRedirect(auth, provider);
+                        } catch(err) {
+                            console.error("Login Redirect Error:", err);
+                            alert("Gagal Login Google (" + err.code + "): " + err.message);
+                        }
                     }
                 };
 
                 window.logout = async function() {
-                    try { await signOut(auth); } catch(e) {}
+                    try {
+                        await signOut(auth);
+                    } catch(e) {
+                        console.error(e);
+                    }
                 };
 
                 onAuthStateChanged(auth, (user) => {
                     currentUser = user;
                     let userSection = document.getElementById('userSection');
                     let loginView = document.getElementById('loginView');
-                    let roomListView = document.getElementById('roomListView');
                     let chatView = document.getElementById('chatView');
 
                     if (user) {
@@ -83,18 +108,13 @@ let defaultConfig = {
                             </div>
                         `;
                         loginView.classList.add('hidden');
-                        if (!currentRoomId) {
-                            roomListView.classList.remove('hidden');
-                            chatView.classList.add('hidden');
-                            loadRooms();
-                        }
+                        chatView.classList.remove('hidden');
+                        loadMessages();
                     } else {
                         userSection.innerHTML = '';
                         loginView.classList.remove('hidden');
-                        roomListView.classList.add('hidden');
                         chatView.classList.add('hidden');
                         if (unsubscribeMessages) unsubscribeMessages();
-                        if (unsubscribeRooms) unsubscribeRooms();
                     }
                 });
 
@@ -104,110 +124,16 @@ let defaultConfig = {
             }
         }
 
-        function loadRooms() {
-            let { collection, onSnapshot } = window.firebaseApp;
-            if (unsubscribeRooms) unsubscribeRooms();
-            unsubscribeRooms = onSnapshot(collection(db, "rooms"), (snapshot) => {
-                let docs = [];
-                snapshot.forEach(docSnap => {
-                    docs.push({ id: docSnap.id, ...docSnap.data() });
-                });
-                renderRoomsList(docs);
-                updateConnectionStatus(true);
-            }, (err) => {
-                console.error("Firestore rooms error:", err);
-                updateConnectionStatus(false);
-            });
-        }
-
-        function renderRoomsList(rooms) {
-            let container = document.getElementById('roomsContainer');
-            if (!rooms || rooms.length === 0) {
-                container.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada room. Yuk buat room pertama!</div>`;
-                return;
-            }
-            let html = '';
-            rooms.forEach(r => {
-                html += `
-                    <div onclick="enterRoom('${r.id}', '${escapeHtml(r.name)}')" class="p-4 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 rounded-2xl cursor-pointer transition flex justify-between items-center">
-                        <div>
-                            <div class="font-bold text-slate-900 text-sm mb-0.5">${escapeHtml(r.name)}</div>
-                            <div class="text-[11px] text-slate-500">Dibuat oleh: ${escapeHtml(r.creatorName || 'Anonim')}</div>
-                        </div>
-                        <span class="text-xs bg-orange-100 text-orange-600 font-medium px-3 py-1.5 rounded-xl">Masuk →</span>
-                    </div>
-                `;
-            });
-            container.innerHTML = html;
-        }
-
-        window.openCreateRoomModal = function() {
-            if (!currentUser) return;
-            document.getElementById('createRoomModal').classList.remove('hidden');
-        }
-
-        window.closeCreateRoomModal = function() {
-            document.getElementById('createRoomModal').classList.add('hidden');
-            document.getElementById('roomNameInput').value = '';
-        }
-
-        window.createRoom = async function(e) {
-            e.preventDefault();
-            if (!currentUser) return;
-            let nameInput = document.getElementById('roomNameInput');
-            let roomName = nameInput.value.trim();
-            if (!roomName) return;
-
-            try {
-                let { collection, getDocs, query, where, addDoc } = window.firebaseApp;
-                // Cek jumlah room yang sudah dibuat user ini
-                let q = query(collection(db, "rooms"), where("creatorUid", "==", currentUser.uid));
-                let snapshot = await getDocs(q);
-                if (snapshot.size >= 2) {
-                    alert("Maaf, setiap akun maksimal hanya dapat membuat 2 room obrolan!");
-                    return;
-                }
-
-                await addDoc(collection(db, "rooms"), {
-                    name: roomName,
-                    creatorUid: currentUser.uid,
-                    creatorName: currentUser.displayName,
-                    createdAt: Date.now()
-                });
-
-                closeCreateRoomModal();
-                loadRooms();
-            } catch(err) {
-                alert("Gagal membuat room: " + err.message);
-            }
-        }
-
-        window.enterRoom = function(roomId, roomName) {
-            currentRoomId = roomId;
-            document.getElementById('currentRoomTitle').textContent = roomName;
-            document.getElementById('roomListView').classList.add('hidden');
-            document.getElementById('chatView').classList.remove('hidden');
-            loadMessages(roomId);
-        }
-
-        window.backToRoomList = function() {
-            currentRoomId = null;
-            if (unsubscribeMessages) unsubscribeMessages();
-            document.getElementById('chatView').classList.add('hidden');
-            document.getElementById('roomListView').classList.remove('hidden');
-            loadRooms();
-        }
-
         window.sendMessage = async function(e) {
             e.preventDefault();
-            if (!currentUser || !currentRoomId) return;
+            if (!currentUser) return;
             let input = document.getElementById('messageInput');
             let text = input.value.trim();
             if (!text) return;
 
             try {
                 let { collection, addDoc } = window.firebaseApp;
-                await addDoc(collection(db, "rooms", currentRoomId, "messages"), {
+                await addDoc(collection(db, "messages"), {
                     text: text,
                     uid: currentUser.uid,
                     name: currentUser.displayName,
@@ -224,7 +150,7 @@ let defaultConfig = {
             let msgContainer = document.getElementById('chatMessages');
             let html = '';
             if (!docs || docs.length === 0) {
-                msgContainer.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada bacotan di room ini. Mulai ngobrol yuk!</div>`;
+                msgContainer.innerHTML = `<div class="text-center text-slate-400 text-sm py-10">Belum ada bacotan nih. Mulai ngobrol yuk!</div>`;
                 return;
             }
 
@@ -244,19 +170,27 @@ let defaultConfig = {
             msgContainer.scrollTop = msgContainer.scrollHeight;
         }
 
-        function loadMessages(roomId) {
+        function loadMessages() {
             let { collection, onSnapshot } = window.firebaseApp;
+            let cached = safeGetItem('ngebacot_messages_backup');
+            if (cached) {
+                try {
+                    renderMessagesList(JSON.parse(cached));
+                } catch (e) {}
+            }
+
             if (unsubscribeMessages) unsubscribeMessages();
-            unsubscribeMessages = onSnapshot(collection(db, "rooms", roomId, "messages"), (snapshot) => {
+            unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
                 let docs = [];
                 snapshot.forEach(docSnap => {
                     docs.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 docs.sort((a, b) => a.createdAt - b.createdAt);
+                safeSetItem('ngebacot_messages_backup', JSON.stringify(docs));
                 updateConnectionStatus(true);
                 renderMessagesList(docs);
             }, (err) => {
-                console.error("Firestore messages error:", err);
+                console.error("Firestore error:", err);
                 updateConnectionStatus(false);
             });
         }
