@@ -414,7 +414,7 @@ let defaultConfig = {
                     ? 'room-btn px-3 py-1.5 rounded-lg bg-emerald-500 text-white font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1.5' 
                     : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1.5';
                 
-                let unreadBadge = hasUnread ? `<span class="w-2 h-2 rounded-full bg-red-500 animate-ping ml-1 shrink-0"></span>` : '';
+                let unreadBadge = hasUnread ? `<span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping ml-1 shrink-0"></span>` : '';
                 let isCreator = currentUser && r.creatorUid === currentUser.uid;
                 let isLobbyAdmin = currentUser && currentUser.email === 'jr99id@gmail.com';
                 let showSettings = isCreator || (r.id === 'lobby' && isLobbyAdmin);
@@ -610,7 +610,7 @@ let defaultConfig = {
                         if (currentUser && data.uid !== currentUser.uid && data.createdAt > window.globalLoadTime) {
                             let msgRoomId = data.roomId || 'lobby';
                             // Jangan beri notifikasi jika di lobby utama
-                            if (msgRoomId !== 'lobby') {
+                            if (msgRoomId !== 'lobby' && msgRoomId !== currentRoomId) {
                                 roomUnreadMap[msgRoomId] = true;
                                 renderRoomList();
 
