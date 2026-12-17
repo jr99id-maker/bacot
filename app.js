@@ -12,7 +12,6 @@ let defaultConfig = {
         let unsubscribeMessages = null;
         let unsubscribeRooms = null;
         let currentRoomId = "lobby";
-        let memoryStorage = {};
         let activeRooms = [
             { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }
         ];
@@ -72,11 +71,7 @@ let defaultConfig = {
             if (nameEl) nameEl.textContent = "Room: " + r.name;
             if (typeEl) typeEl.value = r.type || 'public';
             if (deleteContainer) {
-                if (r.id === 'lobby') {
-                    deleteContainer.style.display = 'none';
-                } else {
-                    deleteContainer.style.display = 'block';
-                }
+                deleteContainer.style.display = r.id === 'lobby' ? 'none' : 'block';
             }
 
             renderAdminList(r);
@@ -163,20 +158,6 @@ let defaultConfig = {
                 html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${(!isCreator && isUserAdminOrCreator) ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700 px-1" title="Cabut Admin">×</button>` : ''}</div>`;
             });
 
-            html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-2">Member Lainnya:</div>';
-            let memberCount = 0;
-            Object.keys(roomMembersMap).forEach(uid => {
-                if (!admins.includes(uid)) {
-                    memberCount++;
-                    let memberName = roomMembersMap[uid];
-                    let canKick = isUserAdminOrCreator;
-                    html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName}</span>${canKick ? `<button onclick="kickRoomMember('${uid}')" class="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-0.5 rounded font-medium">Kick</button>` : ''}</div>`;
-                }
-            });
-            if (memberCount === 0) {
-                html += '<div class="text-slate-400 text-[10px] italic">Belum ada member lain di room ini.</div>';
-            }
-
             container.innerHTML = html;
 
             let selectHtml = '<option value="">Pilih member...</option>';
@@ -186,25 +167,6 @@ let defaultConfig = {
                 }
             });
             selectEl.innerHTML = selectHtml;
-        }
-
-        window.kickRoomMember = function(uid) {
-            let r = activeRooms.find(x => x.id === currentRoomId);
-            if (!r) return;
-            let isUserAdminOrCreator = currentUser && (r.creatorUid === currentUser.uid || (r.admins && r.admins.includes(currentUser.uid)) || r.id === 'lobby');
-            if (!isUserAdminOrCreator) {
-                alert("Hanya pembuat atau admin room yang dapat mengeluarkan member.");
-                return;
-            }
-            if (uid === r.creatorUid || (r.admins && r.admins.includes(uid))) {
-                alert("Tidak dapat mengeluarkan sesama admin atau pembuat room!");
-                return;
-            }
-            if (!confirm("Yakin ingin mengeluarkan member ini dari room?")) return;
-
-            delete roomMembersMap[uid];
-            renderAdminList(r);
-            alert("Member berhasil dikeluarkan dari room.");
         }
 
         window.deleteCurrentActiveRoom = async function() {
@@ -323,12 +285,7 @@ let defaultConfig = {
             }
         }
 
-        function getConfig() {
-            return defaultConfig;
-        }
-
         async function initApp() {
-            let cfg = getConfig();
             if (!window.firebaseApp) {
                 setTimeout(initApp, 500);
                 return;
@@ -337,7 +294,7 @@ let defaultConfig = {
             try {
                 let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } = window.firebaseApp;
                 
-                app = initializeApp(cfg);
+                app = initializeApp(defaultConfig);
                 db = getFirestore(app);
                 auth = getAuth(app);
                 updateConnectionStatus(true);
