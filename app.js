@@ -33,9 +33,9 @@ let defaultConfig = {
         window.openProfileModal = function() {
             let modal = document.getElementById('profileModal');
             let nameInput = document.getElementById('editProfileName');
-            let photoInput = document.getElementById('editProfilePhoto');
+            let fileInput = document.getElementById('editProfilePhotoFile');
             if (nameInput && currentUser) nameInput.value = currentCustomProfile.name || currentUser.displayName || '';
-            if (photoInput && currentUser) photoInput.value = currentCustomProfile.photo || currentUser.photoURL || '';
+            if (fileInput) fileInput.value = ''; // reset file input
             if (modal) modal.classList.remove('hidden');
         }
 
@@ -47,33 +47,49 @@ let defaultConfig = {
         window.saveUserProfile = async function() {
             if (!currentUser) return;
             let nameInput = document.getElementById('editProfileName');
-            let photoInput = document.getElementById('editProfilePhoto');
+            let fileInput = document.getElementById('editProfilePhotoFile');
             let newName = nameInput ? nameInput.value.trim() : '';
-            let newPhoto = photoInput ? photoInput.value.trim() : '';
 
             if (!newName) {
                 alert("Nama tidak boleh kosong!");
                 return;
             }
 
-            try {
-                let { doc, setDoc } = window.firebaseApp;
-                let userProfileData = {
-                    uid: currentUser.uid,
-                    name: newName,
-                    photo: newPhoto,
-                    email: currentUser.email || '',
-                    updatedAt: Date.now()
-                };
+            let processSave = async (photoUrl) => {
+                try {
+                    let { doc, setDoc } = window.firebaseApp;
+                    let userProfileData = {
+                        uid: currentUser.uid,
+                        name: newName,
+                        photo: photoUrl,
+                        email: currentUser.email || '',
+                        updatedAt: Date.now()
+                    };
 
-                await setDoc(doc(db, "users", currentUser.uid), userProfileData, { merge: true });
-                currentCustomProfile = { name: newName, photo: newPhoto };
-                
-                updateUserUI();
-                closeProfileModal();
-                alert("Profil berhasil diperbarui!");
-            } catch(e) {
-                alert("Gagal menyimpan profil: " + e.message);
+                    await setDoc(doc(db, "users", currentUser.uid), userProfileData, { merge: true });
+                    currentCustomProfile = { name: newName, photo: photoUrl };
+                    
+                    updateUserUI();
+                    closeProfileModal();
+                    alert("Profil berhasil diperbarui!");
+                } catch(e) {
+                    alert("Gagal menyimpan profil: " + e.message);
+                }
+            };
+
+            if (fileInput && fileInput.files && fileInput.files[0]) {
+                let file = fileInput.files[0];
+                if (file.size > 1024 * 1024) { // Maksimal 1MB
+                    alert("Ukuran foto terlalu besar! Maksimal 1MB.");
+                    return;
+                }
+                let reader = new FileReader();
+                reader.onload = function(uploadEvent) {
+                    processSave(uploadEvent.target.result);
+                };
+                reader.readAsDataURL(file);
+            } else {
+                processSave(currentCustomProfile.photo || currentUser.photoURL || '');
             }
         };
 
