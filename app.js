@@ -320,14 +320,12 @@ let defaultConfig = {
 
         window.inviteToRoom = function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
-            let roomName = r ? r.name : 'Lobby Utama';
             let roomId = r ? r.id : 'lobby';
-            let currentUrl = window.location.href.split('?')[0] + `?room=${roomId}`;
-            let inviteText = `Yuk gabung ngobrol seru di room "${roomName}" di ngeBacot!\n\n1. Klik link ini: ${currentUrl}\n2. Login pakai akun Google kamu\n3. Kamu bakal langsung masuk ke room "${roomName}"!`;
+            let inviteText = window.location.href.split('?')[0] + `?room=${roomId}`;
             
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(inviteText).then(() => {
-                    alert("Berhasil menyalin link undangan langsung ke room!\n\n" + inviteText);
+                    alert("Berhasil menyalin link undangan:\n\n" + inviteText);
                 }).catch(() => {
                     prompt("Salin link undangan ini:", inviteText);
                 });
