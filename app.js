@@ -242,7 +242,6 @@ let defaultConfig = {
                 try {
                     let parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        // Gabungkan room bawaan dengan room baru dari penyimpanan tanpa duplikat
                         let roomMap = new Map();
                         activeRooms.forEach(r => roomMap.set(r.id, r));
                         parsed.forEach(r => {
@@ -257,9 +256,27 @@ let defaultConfig = {
             if (!activeRooms.some(r => r.id === 'lobby')) {
                 activeRooms.unshift({ id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] });
             }
-            saveRoomList();
             renderRoomList();
         }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'ngebacot_rooms_list') {
+                loadRoomList();
+            }
+        });
+
+        // Sinkronisasi otomatis daftar room setiap 3 detik
+        setInterval(() => {
+            let saved = safeGetItem('ngebacot_rooms_list');
+            if (saved) {
+                try {
+                    let parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length !== activeRooms.length) {
+                        loadRoomList();
+                    }
+                } catch(e) {}
+            }
+        }, 3000);
 
         window.openRoomSettingsFor = function(roomId) {
             switchRoom(roomId, activeRooms.find(r => r.id === roomId)?.name || roomId);
