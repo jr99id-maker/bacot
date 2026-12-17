@@ -76,8 +76,27 @@
                 </div>
             </div>
             
+            <!-- Sticker Panel -->
+            <div id="stickerPanel" class="hidden bg-white border-t border-slate-200 p-3">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-semibold text-slate-600">Pilih Stiker</span>
+                    <button type="button" onclick="toggleStickerPanel()" class="text-xs text-slate-400 hover:text-slate-600 font-bold px-1.5">✕</button>
+                </div>
+                <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f602.svg', 'Ngakak')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f602.svg" alt="Ngakak" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f44d.svg', 'Mantap')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f44d.svg" alt="Mantap" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/2764.svg', 'Cinta')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/2764.svg" alt="Cinta" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f525.svg', 'Api')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f525.svg" alt="Api" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f62d.svg', 'Nangis')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f62d.svg" alt="Nangis" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f60e.svg', 'Keren')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f60e.svg" alt="Keren" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f92f.svg', 'Kaget')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f92f.svg" alt="Kaget" class="w-10 h-10"></button>
+                    <button type="button" onclick="sendSticker('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/2615.svg', 'Ngopi')" class="p-2 rounded-xl hover:bg-slate-100 transition flex items-center justify-center"><img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/2615.svg" alt="Ngopi" class="w-10 h-10"></button>
+                </div>
+            </div>
+
             <!-- Chat Input -->
             <form id="chatForm" onsubmit="sendMessage(event)" class="p-2.5 sm:p-3 bg-slate-50 border-t border-slate-100 flex items-center space-x-2">
+                <button type="button" onclick="toggleStickerPanel()" class="bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 px-3 py-2.5 rounded-xl text-sm transition shrink-0" title="Kirim Stiker">🎭</button>
                 <input type="text" id="messageInput" placeholder="Tulis bacotanmu" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" required autocomplete="off">
                 <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 sm:px-5 py-2.5 rounded-xl font-medium text-sm transition shadow-sm shrink-0">Kirim</button>
             </form>

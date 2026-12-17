@@ -578,6 +578,35 @@ let defaultConfig = {
             }
         }
 
+        window.toggleStickerPanel = function() {
+            let panel = document.getElementById('stickerPanel');
+            if (panel) panel.classList.toggle('hidden');
+        };
+
+        window.sendSticker = async function(stickerUrl, stickerAlt) {
+            if (!currentUser) return;
+            let finalName = currentCustomProfile.name || currentUser.displayName || 'Pengguna';
+            let finalPhoto = currentCustomProfile.photo || currentUser.photoURL || '';
+
+            try {
+                let { collection, addDoc } = window.firebaseApp;
+                await addDoc(collection(db, "messages"), {
+                    type: 'sticker',
+                    stickerUrl: stickerUrl,
+                    text: `[Stiker: ${stickerAlt}]`,
+                    uid: currentUser.uid,
+                    name: finalName,
+                    photo: finalPhoto,
+                    roomId: currentRoomId,
+                    createdAt: Date.now()
+                });
+                let panel = document.getElementById('stickerPanel');
+                if (panel) panel.classList.add('hidden');
+            } catch(e) {
+                alert("Gagal kirim stiker: " + e.message);
+            }
+        };
+
         window.sendMessage = async function(e) {
             e.preventDefault();
             if (!currentUser) return;
@@ -591,6 +620,7 @@ let defaultConfig = {
             try {
                 let { collection, addDoc } = window.firebaseApp;
                 await addDoc(collection(db, "messages"), {
+                    type: 'text',
                     text: text,
                     uid: currentUser.uid,
                     name: finalName,
@@ -626,15 +656,27 @@ let defaultConfig = {
                 }
 
                 let isMe = currentUser && m.uid === currentUser.uid;
-                html += `
-                    <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
-                        <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
-                        <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-emerald-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-3.5 py-2 shadow-sm">
-                            <div class="text-[10px] opacity-75 mb-0.5 font-medium">${senderName || 'Anonim'}</div>
-                            <div class="text-xs break-words">${escapeHtml(m.text)}</div>
+                if (m.type === 'sticker' && m.stickerUrl) {
+                    html += `
+                        <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
+                            <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
+                            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                                <div class="text-[10px] text-slate-500 mb-1 font-medium px-1">${senderName || 'Anonim'}</div>
+                                <img src="${m.stickerUrl}" alt="${escapeHtml(m.text || 'Stiker')}" class="w-24 h-24 object-contain drop-shadow-sm">
+                            </div>
                         </div>
-                    </div>
-                `;
+                    `;
+                } else {
+                    html += `
+                        <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
+                            <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
+                            <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-emerald-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-3.5 py-2 shadow-sm">
+                                <div class="text-[10px] opacity-75 mb-0.5 font-medium">${senderName || 'Anonim'}</div>
+                                <div class="text-xs break-words">${escapeHtml(m.text)}</div>
+                            </div>
+                        </div>
+                    `;
+                }
             });
             msgContainer.innerHTML = html;
             msgContainer.scrollTop = msgContainer.scrollHeight;
