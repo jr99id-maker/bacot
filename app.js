@@ -128,12 +128,33 @@ let defaultConfig = {
             if (!container || !selectEl) return;
             
             let admins = r.admins || [r.creatorUid];
-            let html = '<div class="font-semibold text-slate-700">Daftar Admin:</div>';
+            let isUserAdminOrCreator = currentUser && (r.creatorUid === currentUser.uid || admins.includes(currentUser.uid) || r.id === 'lobby');
+
+            let html = '<div class="font-semibold text-slate-700 mb-1">Daftar Admin & Member Room:</div>';
+            
+            // Render Admin
+            html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-1">Admin:</div>';
             admins.forEach(adm => {
                 let isCreator = adm === r.creatorUid || adm === 'system';
                 let memberName = roomMembersMap[adm] || (adm === 'system' ? 'Sistem' : adm);
-                html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${!isCreator ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700">×</button>` : ''}</div>`;
+                html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${(!isCreator && isUserAdminOrCreator) ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700 px-1" title="Cabut Admin">×</button>` : ''}</div>`;
             });
+
+            // Render Member Lainnya
+            html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-2">Member Lainnya:</div>';
+            let memberCount = 0;
+            Object.keys(roomMembersMap).forEach(uid => {
+                if (!admins.includes(uid)) {
+                    memberCount++;
+                    let memberName = roomMembersMap[uid];
+                    let canKick = isUserAdminOrCreator;
+                    html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName}</span>${canKick ? `<button onclick="kickRoomMember('${uid}')" class="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-0.5 rounded font-medium">Kick</button>` : ''}</div>`;
+                }
+            });
+            if (memberCount === 0) {
+                html += '<div class="text-slate-400 text-[10px] italic">Belum ada member lain di room ini.</div>';
+            }
+
             container.innerHTML = html;
 
             // Render opsi dropdown member yang belum jadi admin
@@ -144,6 +165,26 @@ let defaultConfig = {
                 }
             });
             selectEl.innerHTML = selectHtml;
+        }
+
+        window.kickRoomMember = function(uid) {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            if (!r) return;
+            let isUserAdminOrCreator = currentUser && (r.creatorUid === currentUser.uid || (r.admins && r.admins.includes(currentUser.uid)) || r.id === 'lobby');
+            if (!isUserAdminOrCreator) {
+                alert("Hanya pembuat atau admin room yang dapat mengeluarkan member.");
+                return;
+            }
+            if (uid === r.creatorUid || (r.admins && r.admins.includes(uid))) {
+                alert("Tidak dapat mengeluarkan sesama admin atau pembuat room!");
+                return;
+            }
+            if (!confirm("Yakin ingin mengeluarkan member ini dari room?")) return;
+
+            // Hapus dari map member lokal
+            delete roomMembersMap[uid];
+            renderAdminList(r);
+            alert("Member berhasil dikeluarkan dari room.");
         }
 
         window.deleteCurrentActiveRoom = function() {
