@@ -201,10 +201,16 @@ let defaultConfig = {
                 try {
                     let parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        activeRooms = parsed;
+                        // Filter untuk membuang room lama "tes" atau "halo" jika masih tersimpan di localstorage
+                        activeRooms = parsed.filter(r => r.name.toLowerCase() !== 'tes' && r.name.toLowerCase() !== 'halo');
                     }
                 } catch(e) {}
             }
+            // Pastikan lobby selalu ada
+            if (!activeRooms.some(r => r.id === 'lobby')) {
+                activeRooms.unshift({ id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] });
+            }
+            saveRoomList();
             renderRoomList();
         }
 
