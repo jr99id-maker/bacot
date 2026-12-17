@@ -7,4 +7,5 @@ Aplikasi web dibuat dengan **ratakiri studio**.
 - `styles.css`
 - `app.js`
 - `app.module.js`
+- `assets/img-20261217-wa0001.jpg`
 - `.nojekyll`
