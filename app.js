@@ -431,7 +431,7 @@ let defaultConfig = {
             let badge = document.getElementById('connectionStatus');
             if (!badge) return;
             if (isOnline) {
-                badge.textContent = 'Online · Firebase';
+                badge.textContent = 'Online';
                 badge.className = 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
             } else {
                 badge.textContent = 'Lokal (HP ini)';
@@ -575,9 +575,9 @@ let defaultConfig = {
                 html += `
                     <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
                         <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
-                        <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-emerald-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-4 py-2.5 shadow-sm">
+                        <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-emerald-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-3.5 py-2 shadow-sm">
                             <div class="text-[10px] opacity-75 mb-0.5 font-medium">${senderName || 'Anonim'}</div>
-                            <div class="text-sm break-words">${escapeHtml(m.text)}</div>
+                            <div class="text-xs break-words">${escapeHtml(m.text)}</div>
                         </div>
                     </div>
                 `;
