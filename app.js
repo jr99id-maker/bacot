@@ -590,10 +590,33 @@ let defaultConfig = {
             let { collection, onSnapshot, query, where } = window.firebaseApp;
             if (unsubscribeMessages) unsubscribeMessages();
             
+            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+
+            window.lastLoadTime = Date.now();
             let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
             
             unsubscribeMessages = onSnapshot(q, (snapshot) => {
                 let docs = [];
+                let changes = snapshot.docChanges();
+                
+                if (currentRoomId !== 'lobby' && "Notification" in window && Notification.permission === 'granted') {
+                    changes.forEach(change => {
+                        if (change.type === 'added') {
+                            let data = change.doc.data();
+                            if (currentUser && data.uid !== currentUser.uid && data.createdAt > window.lastLoadTime) {
+                                let roomNameEl = document.getElementById('currentRoomName');
+                                let rName = roomNameEl ? roomNameEl.textContent : 'Room';
+                                new Notification(`Pesan baru di ${rName}`, {
+                                    body: `${data.name || 'Seseorang'}: ${data.text}`,
+                                    icon: data.photo || 'https://via.placeholder.com/150'
+                                });
+                            }
+                        }
+                    });
+                }
+
                 snapshot.forEach(docSnap => {
                     docs.push({ id: docSnap.id, ...docSnap.data() });
                 });
