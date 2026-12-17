@@ -318,6 +318,22 @@ let defaultConfig = {
             }
         };
 
+        window.inviteToRoom = function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            let roomName = r ? r.name : 'Lobby Utama';
+            let inviteText = `Yuk gabung di room "${roomName}" di ngeBacot! Cek aplikasinya dan cari room "${roomName}".`;
+            
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(inviteText).then(() => {
+                    alert("Berhasil menyalin info undangan!\n\n" + inviteText);
+                }).catch(() => {
+                    prompt("Salin teks undangan ini:", inviteText);
+                });
+            } else {
+                prompt("Salin teks undangan ini:", inviteText);
+            }
+        };
+
         window.switchRoom = function(roomId, roomName) {
             currentRoomId = roomId;
             let nameEl = document.getElementById('currentRoomName');

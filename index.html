@@ -54,7 +54,10 @@
                         <span>Room:</span>
                         <strong id="currentRoomName" class="text-slate-900 truncate">Lobby Utama</strong>
                     </div>
-                    <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-100 transition shrink-0 shadow-sm">+ Buat Room</button>
+                    <div class="flex items-center space-x-1.5 shrink-0">
+                        <button onclick="inviteToRoom()" class="text-xs bg-slate-100 text-slate-700 font-semibold px-2.5 py-1.5 rounded-lg hover:bg-slate-200 transition shadow-sm" title="Undang teman ke room ini">🔗 Undang</button>
+                        <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-100 transition shadow-sm">+ Buat Room</button>
+                    </div>
                 </div>
                 <!-- Input Pencarian Room -->
                 <div>
