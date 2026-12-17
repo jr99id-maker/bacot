@@ -13,12 +13,14 @@ let defaultConfig = {
         let unsubscribeMessages = null;
         let unsubscribeRooms = null;
         let unsubscribeUsers = null;
+        let unsubscribeAllMessages = null;
         let currentRoomId = "lobby";
         let activeRooms = [
             { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }
         ];
         let roomMembersMap = {};
         let allUsersMap = {};
+        let roomUnreadMap = {}; // Menyimpan status unread per room
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -336,6 +338,7 @@ let defaultConfig = {
 
         window.switchRoom = function(roomId, roomName) {
             currentRoomId = roomId;
+            roomUnreadMap[roomId] = false; // Reset unread badge for this room
             let nameEl = document.getElementById('currentRoomName');
             if (nameEl) nameEl.textContent = roomName;
             
@@ -366,7 +369,6 @@ let defaultConfig = {
                 activeRooms = Array.from(roomsMap.values());
                 renderRoomList();
 
-                // Cek URL parameter ?room= jika ada setelah room dimuat
                 let urlParams = new URLSearchParams(window.location.search);
                 let targetRoomId = urlParams.get('room');
                 if (targetRoomId) {
@@ -406,10 +408,13 @@ let defaultConfig = {
                 }
 
                 let isActive = r.id === currentRoomId;
-                let btnClass = isActive 
-                    ? 'room-btn px-3 py-1.5 rounded-lg bg-emerald-500 text-white font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1' 
-                    : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1';
+                let hasUnread = roomUnreadMap[r.id] && !isActive && r.id !== 'lobby';
                 
+                let btnClass = isActive 
+                    ? 'room-btn px-3 py-1.5 rounded-lg bg-emerald-500 text-white font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1.5' 
+                    : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1.5';
+                
+                let unreadBadge = hasUnread ? `<span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>` : '';
                 let isCreator = currentUser && r.creatorUid === currentUser.uid;
                 let isLobbyAdmin = currentUser && currentUser.email === 'jr99id@gmail.com';
                 let showSettings = isCreator || (r.id === 'lobby' && isLobbyAdmin);
@@ -417,7 +422,7 @@ let defaultConfig = {
                 let settingsBtn = showSettings ? `<button onclick="event.stopPropagation(); openRoomSettingsFor('${r.id}')" class="ml-1 text-[10px] bg-black/10 hover:bg-black/20 px-1.5 py-0.5 rounded" title="Pengaturan Room">⚙️</button>` : '';
                 let deleteBtn = (isCreator && r.id !== 'lobby') ? `<span onclick="event.stopPropagation(); deleteRoom('${r.id}')" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold" title="Hapus Room">×</span>` : '';
                 
-                html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${settingsBtn}${deleteBtn}</button>`;
+                html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${unreadBadge}${settingsBtn}${deleteBtn}</button>`;
             });
 
             if (!html) {
@@ -508,6 +513,7 @@ let defaultConfig = {
                         loadRoomsFromFirebase();
                         loadAllUsers();
                         loadMessages();
+                        monitorAllRoomsForNotifications();
                     } else {
                         let userSection = document.getElementById('userSection');
                         if (userSection) userSection.innerHTML = '';
@@ -516,6 +522,7 @@ let defaultConfig = {
                         if (unsubscribeMessages) unsubscribeMessages();
                         if (unsubscribeRooms) unsubscribeRooms();
                         if (unsubscribeUsers) unsubscribeUsers();
+                        if (unsubscribeAllMessages) unsubscribeAllMessages();
                     }
                 });
 
@@ -586,37 +593,56 @@ let defaultConfig = {
             msgContainer.scrollTop = msgContainer.scrollHeight;
         }
 
+        function monitorAllRoomsForNotifications() {
+            let { collection, onSnapshot } = window.firebaseApp;
+            if (unsubscribeAllMessages) unsubscribeAllMessages();
+
+            window.globalLoadTime = Date.now();
+            unsubscribeAllMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
+                let changes = snapshot.docChanges();
+                if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                    Notification.requestPermission();
+                }
+
+                changes.forEach(change => {
+                    if (change.type === 'added') {
+                        let data = change.doc.data();
+                        if (currentUser && data.uid !== currentUser.uid && data.createdAt > window.globalLoadTime) {
+                            let msgRoomId = data.roomId || 'lobby';
+                            // Jangan beri notifikasi jika di lobby utama
+                            if (msgRoomId !== 'lobby') {
+                                roomUnreadMap[msgRoomId] = true;
+                                renderRoomList();
+
+                                // Cari nama room
+                                let targetRoom = activeRooms.find(x => x.id === msgRoomId);
+                                let roomName = targetRoom ? targetRoom.name : 'Room';
+                                let senderName = allUsersMap[data.uid]?.name || data.name || 'Seseorang';
+
+                                // Notifikasi browser dengan keterangan: "Si A mengirim pesan di room B"
+                                if (Notification.permission === 'granted') {
+                                    new Notification(`${senderName} mengirim pesan di room ${roomName}`, {
+                                        body: data.text,
+                                        icon: data.photo || 'https://via.placeholder.com/150'
+                                    });
+                                }
+                            }
+                        }
+                    }
+                });
+            }, (err) => {
+                console.warn("Error monitoring messages:", err);
+            });
+        }
+
         function loadMessages() {
             let { collection, onSnapshot, query, where } = window.firebaseApp;
             if (unsubscribeMessages) unsubscribeMessages();
-            
-            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
-                Notification.requestPermission();
-            }
 
-            window.lastLoadTime = Date.now();
             let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
             
             unsubscribeMessages = onSnapshot(q, (snapshot) => {
                 let docs = [];
-                let changes = snapshot.docChanges();
-                
-                if (currentRoomId !== 'lobby' && "Notification" in window && Notification.permission === 'granted') {
-                    changes.forEach(change => {
-                        if (change.type === 'added') {
-                            let data = change.doc.data();
-                            if (currentUser && data.uid !== currentUser.uid && data.createdAt > window.lastLoadTime) {
-                                let roomNameEl = document.getElementById('currentRoomName');
-                                let rName = roomNameEl ? roomNameEl.textContent : 'Room';
-                                new Notification(`Pesan baru di ${rName}`, {
-                                    body: `${data.name || 'Seseorang'}: ${data.text}`,
-                                    icon: data.photo || 'https://via.placeholder.com/150'
-                                });
-                            }
-                        }
-                    });
-                }
-
                 snapshot.forEach(docSnap => {
                     docs.push({ id: docSnap.id, ...docSnap.data() });
                 });
