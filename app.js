@@ -293,6 +293,35 @@ let defaultConfig = {
             selectEl.innerHTML = selectHtml;
         }
 
+        window.clearCurrentRoomMessages = async function() {
+            let r = activeRooms.find(x => x.id === currentRoomId);
+            if (!r) return;
+            let admins = r.admins || [r.creatorUid];
+            let isCreatorOrAdmin = currentUser && (r.creatorUid === currentUser.uid || admins.includes(currentUser.uid) || r.id === 'lobby');
+            if (!isCreatorOrAdmin) {
+                alert("Hanya pembuat atau admin room yang dapat membersihkan chat room ini.");
+                return;
+            }
+            if (!confirm("Yakin ingin menghapus seluruh pesan di room ini?")) return;
+
+            try {
+                let { collection, query, where, getDocs, doc, deleteDoc } = window.firebaseApp;
+                let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
+                let snapshot = await getDocs(q);
+                
+                let deletePromises = [];
+                snapshot.forEach(documentSnapshot => {
+                    deletePromises.push(deleteDoc(doc(db, "messages", documentSnapshot.id)));
+                });
+
+                await Promise.all(deletePromises);
+                closeRoomSettingsModal();
+                alert("Semua chat di room ini berhasil dibersihkan!");
+            } catch(e) {
+                alert("Gagal membersihkan chat: " + e.message);
+            }
+        };
+
         window.deleteCurrentActiveRoom = async function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             if (!r || r.id === 'lobby') return;
