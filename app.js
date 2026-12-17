@@ -322,7 +322,7 @@ let defaultConfig = {
             let r = activeRooms.find(x => x.id === currentRoomId);
             let roomName = r ? r.name : 'Lobby Utama';
             let currentUrl = window.location.href.split('?')[0];
-            let inviteText = `Yuk gabung ngobrol di room "${roomName}" di ngeBacot!\n\nKlik link ini untuk masuk:\n${currentUrl}\n(Lalu cari room "${roomName}").`;
+            let inviteText = `Yuk gabung ngobrol seru di room "${roomName}" di ngeBacot!\n\n1. Klik link ini: ${currentUrl}\n2. Login dulu pakai akun Google kamu\n3. Cari dan gabung ke room "${roomName}"`;
             
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(inviteText).then(() => {
