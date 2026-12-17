@@ -142,6 +142,13 @@ let defaultConfig = {
         window.createNewRoom = async function() {
             let input = document.getElementById('newRoomInput');
             if (!input || !currentUser) return;
+
+            let myRoomsCount = activeRooms.filter(r => r.creatorUid === currentUser.uid).length;
+            if (myRoomsCount >= 2) {
+                alert("Maaf, kamu hanya bisa membuat maksimal 2 room!");
+                return;
+            }
+
             let roomName = input.value.trim();
             if (!roomName) return;
             let roomId = roomName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Date.now().toString().slice(-4);
