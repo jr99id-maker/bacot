@@ -9,13 +9,16 @@ let defaultConfig = {
         };
 
         let app, db, auth, currentUser = null;
+        let currentCustomProfile = { name: '', photo: '' };
         let unsubscribeMessages = null;
         let unsubscribeRooms = null;
+        let unsubscribeUsers = null;
         let currentRoomId = "lobby";
         let activeRooms = [
             { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }
         ];
         let roomMembersMap = {};
+        let allUsersMap = {};
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -25,6 +28,94 @@ let defaultConfig = {
         window.closeRoomModal = function() {
             let modal = document.getElementById('roomModal');
             if (modal) modal.classList.add('hidden');
+        }
+
+        window.openProfileModal = function() {
+            let modal = document.getElementById('profileModal');
+            let nameInput = document.getElementById('editProfileName');
+            let photoInput = document.getElementById('editProfilePhoto');
+            if (nameInput && currentUser) nameInput.value = currentCustomProfile.name || currentUser.displayName || '';
+            if (photoInput && currentUser) photoInput.value = currentCustomProfile.photo || currentUser.photoURL || '';
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        window.closeProfileModal = function() {
+            let modal = document.getElementById('profileModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        window.saveUserProfile = async function() {
+            if (!currentUser) return;
+            let nameInput = document.getElementById('editProfileName');
+            let photoInput = document.getElementById('editProfilePhoto');
+            let newName = nameInput ? nameInput.value.trim() : '';
+            let newPhoto = photoInput ? photoInput.value.trim() : '';
+
+            if (!newName) {
+                alert("Nama tidak boleh kosong!");
+                return;
+            }
+
+            try {
+                let { doc, setDoc } = window.firebaseApp;
+                let userProfileData = {
+                    uid: currentUser.uid,
+                    name: newName,
+                    photo: newPhoto,
+                    email: currentUser.email || '',
+                    updatedAt: Date.now()
+                };
+
+                await setDoc(doc(db, "users", currentUser.uid), userProfileData, { merge: true });
+                currentCustomProfile = { name: newName, photo: newPhoto };
+                
+                updateUserUI();
+                closeProfileModal();
+                alert("Profil berhasil diperbarui!");
+            } catch(e) {
+                alert("Gagal menyimpan profil: " + e.message);
+            }
+        };
+
+        function updateUserUI() {
+            let userSection = document.getElementById('userSection');
+            if (!currentUser || !userSection) return;
+
+            let displayName = currentCustomProfile.name || currentUser.displayName || 'Pengguna';
+            let displayPhoto = currentCustomProfile.photo || currentUser.photoURL || 'https://via.placeholder.com/150';
+
+            roomMembersMap[currentUser.uid] = displayName;
+
+            userSection.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <img src="${displayPhoto}" class="w-8 h-8 rounded-full border border-slate-200 object-cover">
+                    <span onclick="openProfileModal()" class="text-xs font-semibold text-slate-700 hidden sm:inline cursor-pointer hover:underline" title="Klik untuk edit profil">${displayName}</span>
+                    <button onclick="openProfileModal()" class="text-[11px] bg-slate-100 text-slate-600 px-2 py-1.5 rounded-lg hover:bg-slate-200 transition sm:hidden">Profil</button>
+                    <button onclick="logout()" class="text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">Keluar</button>
+                </div>
+            `;
+        }
+
+        function loadAllUsers() {
+            let { collection, onSnapshot } = window.firebaseApp;
+            if (unsubscribeUsers) unsubscribeUsers();
+
+            unsubscribeUsers = onSnapshot(collection(db, "users"), (snapshot) => {
+                snapshot.forEach(docSnap => {
+                    let data = docSnap.data();
+                    if (data && data.uid) {
+                        allUsersMap[data.uid] = data;
+                        roomMembersMap[data.uid] = data.name;
+                        if (currentUser && data.uid === currentUser.uid) {
+                            currentCustomProfile = { name: data.name, photo: data.photo };
+                            updateUserUI();
+                        }
+                    }
+                });
+                renderRoomList();
+            }, (err) => {
+                console.warn("Gagal memuat data pengguna:", err);
+            });
         }
 
         window.createNewRoom = async function() {
@@ -215,7 +306,7 @@ let defaultConfig = {
             
             roomMembersMap = {};
             if (currentUser) {
-                roomMembersMap[currentUser.uid] = currentUser.displayName || 'Anda';
+                roomMembersMap[currentUser.uid] = currentCustomProfile.name || currentUser.displayName || 'Anda';
             }
 
             renderRoomList();
@@ -293,7 +384,7 @@ let defaultConfig = {
             }
 
             try {
-                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } = window.firebaseApp;
+                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, doc, getDoc, setDoc } = window.firebaseApp;
                 
                 app = initializeApp(defaultConfig);
                 db = getFirestore(app);
@@ -323,33 +414,47 @@ let defaultConfig = {
                     } catch(e) {}
                 };
 
-                onAuthStateChanged(auth, (user) => {
+                onAuthStateChanged(auth, async (user) => {
                     currentUser = user;
-                    let userSection = document.getElementById('userSection');
                     let loginView = document.getElementById('loginView');
                     let chatView = document.getElementById('chatView');
 
                     if (user) {
-                        if (currentUser) {
-                            roomMembersMap[currentUser.uid] = currentUser.displayName || 'Anda';
+                        // Cek apakah data user sudah ada di Firestore
+                        try {
+                            let userDocRef = doc(db, "users", user.uid);
+                            let userSnap = await getDoc(userDocRef);
+                            if (userSnap.exists()) {
+                                let data = userSnap.data();
+                                currentCustomProfile = { name: data.name || user.displayName, photo: data.photo || user.photoURL };
+                            } else {
+                                currentCustomProfile = { name: user.displayName || 'Pengguna', photo: user.photoURL || '' };
+                                await setDoc(userDocRef, {
+                                    uid: user.uid,
+                                    name: currentCustomProfile.name,
+                                    photo: currentCustomProfile.photo,
+                                    email: user.email || '',
+                                    createdAt: Date.now()
+                                });
+                            }
+                        } catch(e) {
+                            currentCustomProfile = { name: user.displayName || 'Pengguna', photo: user.photoURL || '' };
                         }
-                        userSection.innerHTML = `
-                            <div class="flex items-center space-x-2">
-                                <img src="${user.photoURL || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200">
-                                <span class="text-xs font-semibold text-slate-700 hidden sm:inline">${user.displayName}</span>
-                                <button onclick="logout()" class="text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">Keluar</button>
-                            </div>
-                        `;
+
+                        updateUserUI();
                         loginView.classList.add('hidden');
                         chatView.classList.remove('hidden');
                         loadRoomsFromFirebase();
+                        loadAllUsers();
                         loadMessages();
                     } else {
-                        userSection.innerHTML = '';
+                        let userSection = document.getElementById('userSection');
+                        if (userSection) userSection.innerHTML = '';
                         loginView.classList.remove('hidden');
                         chatView.classList.add('hidden');
                         if (unsubscribeMessages) unsubscribeMessages();
                         if (unsubscribeRooms) unsubscribeRooms();
+                        if (unsubscribeUsers) unsubscribeUsers();
                     }
                 });
 
@@ -365,13 +470,16 @@ let defaultConfig = {
             let text = input.value.trim();
             if (!text) return;
 
+            let finalName = currentCustomProfile.name || currentUser.displayName || 'Pengguna';
+            let finalPhoto = currentCustomProfile.photo || currentUser.photoURL || '';
+
             try {
                 let { collection, addDoc } = window.firebaseApp;
                 await addDoc(collection(db, "messages"), {
                     text: text,
                     uid: currentUser.uid,
-                    name: currentUser.displayName,
-                    photo: currentUser.photoURL || '',
+                    name: finalName,
+                    photo: finalPhoto,
                     roomId: currentRoomId,
                     createdAt: Date.now()
                 });
@@ -390,15 +498,24 @@ let defaultConfig = {
             }
 
             docs.forEach(m => {
-                if (m.uid && m.name) {
-                    roomMembersMap[m.uid] = m.name;
+                let senderName = m.name;
+                let senderPhoto = m.photo;
+
+                if (allUsersMap[m.uid]) {
+                    senderName = allUsersMap[m.uid].name || senderName;
+                    senderPhoto = allUsersMap[m.uid].photo || senderPhoto;
                 }
+
+                if (m.uid && senderName) {
+                    roomMembersMap[m.uid] = senderName;
+                }
+
                 let isMe = currentUser && m.uid === currentUser.uid;
                 html += `
                     <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
-                        <img src="${m.photo || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0">
+                        <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
                         <div class="max-w-[75%] sm:max-w-[70%] ${isMe ? 'bg-orange-500 text-white rounded-2xl rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-2xl rounded-tl-none'} px-4 py-2.5 shadow-sm">
-                            <div class="text-[10px] opacity-75 mb-0.5 font-medium">${m.name || 'Anonim'}</div>
+                            <div class="text-[10px] opacity-75 mb-0.5 font-medium">${senderName || 'Anonim'}</div>
                             <div class="text-sm break-words">${escapeHtml(m.text)}</div>
                         </div>
                     </div>
