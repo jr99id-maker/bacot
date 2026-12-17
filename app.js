@@ -362,11 +362,23 @@ let defaultConfig = {
             }
         }
 
+        window.filterRoomList = function() {
+            renderRoomList();
+        }
+
         function renderRoomList() {
             let container = document.getElementById('roomListContainer');
+            let searchInput = document.getElementById('searchRoomInput');
             if (!container) return;
+
+            let keyword = searchInput ? searchInput.value.toLowerCase().trim() : '';
             let html = '';
+
             activeRooms.forEach(r => {
+                if (keyword && !r.name.toLowerCase().includes(keyword)) {
+                    return; // Lewati jika tidak cocok dengan pencarian
+                }
+
                 let isActive = r.id === currentRoomId;
                 let btnClass = isActive 
                     ? 'room-btn px-3 py-1.5 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1' 
@@ -381,6 +393,11 @@ let defaultConfig = {
                 
                 html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${settingsBtn}${deleteBtn}</button>`;
             });
+
+            if (!html) {
+                html = `<div class="text-[11px] text-slate-400 py-1">Room tidak ditemukan.</div>`;
+            }
+
             container.innerHTML = html;
         }
 

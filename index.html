@@ -56,6 +56,10 @@
                     </div>
                     <button onclick="openRoomModal()" class="text-xs bg-orange-50 text-orange-600 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-100 transition shrink-0 shadow-sm">+ Buat Room</button>
                 </div>
+                <!-- Input Pencarian Room -->
+                <div>
+                    <input type="text" id="searchRoomInput" placeholder="Cari nama room..." oninput="filterRoomList()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-orange-500">
+                </div>
                 <div id="roomListContainer" class="flex items-center space-x-1.5 overflow-x-auto w-full py-1">
                     <button onclick="switchRoom('lobby', 'Lobby Utama')" data-room="lobby" class="room-btn px-3 py-1.5 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition text-xs shadow-sm">Lobby Utama</button>
                 </div>
