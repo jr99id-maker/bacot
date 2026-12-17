@@ -578,33 +578,42 @@ let defaultConfig = {
             }
         }
 
-        window.toggleStickerPanel = function() {
-            let panel = document.getElementById('stickerPanel');
-            if (panel) panel.classList.toggle('hidden');
-        };
-
-        window.sendSticker = async function(stickerUrl, stickerAlt) {
+        window.sendImage = function(event) {
             if (!currentUser) return;
-            let finalName = currentCustomProfile.name || currentUser.displayName || 'Pengguna';
-            let finalPhoto = currentCustomProfile.photo || currentUser.photoURL || '';
+            let file = event.target.files[0];
+            if (!file) return;
 
-            try {
-                let { collection, addDoc } = window.firebaseApp;
-                await addDoc(collection(db, "messages"), {
-                    type: 'sticker',
-                    stickerUrl: stickerUrl,
-                    text: `[Stiker: ${stickerAlt}]`,
-                    uid: currentUser.uid,
-                    name: finalName,
-                    photo: finalPhoto,
-                    roomId: currentRoomId,
-                    createdAt: Date.now()
-                });
-                let panel = document.getElementById('stickerPanel');
-                if (panel) panel.classList.add('hidden');
-            } catch(e) {
-                alert("Gagal kirim stiker: " + e.message);
+            if (file.size > 1024 * 1024) {
+                alert("Ukuran gambar terlalu besar! Maksimal 1MB.");
+                event.target.value = '';
+                return;
             }
+
+            let reader = new FileReader();
+            reader.onload = async function(e) {
+                let imageUrl = e.target.result;
+                let finalName = currentCustomProfile.name || currentUser.displayName || 'Pengguna';
+                let finalPhoto = currentCustomProfile.photo || currentUser.photoURL || '';
+
+                try {
+                    let { collection, addDoc } = window.firebaseApp;
+                    await addDoc(collection(db, "messages"), {
+                        type: 'image',
+                        imageUrl: imageUrl,
+                        text: '[Gambar]',
+                        uid: currentUser.uid,
+                        name: finalName,
+                        photo: finalPhoto,
+                        roomId: currentRoomId,
+                        createdAt: Date.now()
+                    });
+                } catch(err) {
+                    alert("Gagal kirim gambar: " + err.message);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsDataURL(file);
         };
 
         window.sendMessage = async function(e) {
@@ -656,13 +665,13 @@ let defaultConfig = {
                 }
 
                 let isMe = currentUser && m.uid === currentUser.uid;
-                if (m.type === 'sticker' && m.stickerUrl) {
+                if (m.type === 'image' && m.imageUrl) {
                     html += `
                         <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
                             <img src="${senderPhoto || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200 mt-1 shrink-0 object-cover">
-                            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[75%] sm:max-w-[70%]">
                                 <div class="text-[10px] text-slate-500 mb-1 font-medium px-1">${senderName || 'Anonim'}</div>
-                                <img src="${m.stickerUrl}" alt="${escapeHtml(m.text || 'Stiker')}" class="w-24 h-24 object-contain drop-shadow-sm">
+                                <img src="${m.imageUrl}" alt="Gambar" class="max-w-[200px] sm:max-w-[260px] rounded-xl shadow-sm border border-slate-200 object-cover bg-white">
                             </div>
                         </div>
                     `;
