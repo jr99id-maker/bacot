@@ -273,16 +273,22 @@ let defaultConfig = {
             html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-1">Admin:</div>';
             admins.forEach(adm => {
                 let isCreator = adm === r.creatorUid || adm === 'system';
-                let memberName = roomMembersMap[adm] || (adm === 'system' ? 'Sistem' : adm);
+                let memberName = allUsersMap[adm]?.name || roomMembersMap[adm] || (adm === 'system' ? 'Sistem' : adm);
                 html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${(!isCreator && isUserAdminOrCreator) ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700 px-1" title="Cabut Admin">×</button>` : ''}</div>`;
             });
 
             container.innerHTML = html;
 
             let selectHtml = '<option value="">Pilih member...</option>';
-            Object.keys(roomMembersMap).forEach(uid => {
+            // Gabungkan user dari roomMembersMap dan allUsersMap agar lengkap
+            let combinedUsers = { ...roomMembersMap };
+            Object.keys(allUsersMap).forEach(uid => {
+                combinedUsers[uid] = allUsersMap[uid].name;
+            });
+
+            Object.keys(combinedUsers).forEach(uid => {
                 if (!admins.includes(uid)) {
-                    selectHtml += `<option value="${uid}">${roomMembersMap[uid]}</option>`;
+                    selectHtml += `<option value="${uid}">${combinedUsers[uid]}</option>`;
                 }
             });
             selectEl.innerHTML = selectHtml;
