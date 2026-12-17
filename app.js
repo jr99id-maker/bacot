@@ -321,16 +321,17 @@ let defaultConfig = {
         window.inviteToRoom = function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             let roomName = r ? r.name : 'Lobby Utama';
-            let inviteText = `Yuk gabung di room "${roomName}" di ngeBacot! Cek aplikasinya dan cari room "${roomName}".`;
+            let currentUrl = window.location.href.split('?')[0];
+            let inviteText = `Yuk gabung ngobrol di room "${roomName}" di ngeBacot!\n\nKlik link ini untuk masuk:\n${currentUrl}\n(Lalu cari room "${roomName}").`;
             
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(inviteText).then(() => {
-                    alert("Berhasil menyalin info undangan!\n\n" + inviteText);
+                    alert("Berhasil menyalin link undangan!\n\n" + inviteText);
                 }).catch(() => {
-                    prompt("Salin teks undangan ini:", inviteText);
+                    prompt("Salin link undangan ini:", inviteText);
                 });
             } else {
-                prompt("Salin teks undangan ini:", inviteText);
+                prompt("Salin link undangan ini:", inviteText);
             }
         };
 
