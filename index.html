@@ -69,8 +69,9 @@
             </div>
 
             <!-- Chat Messages -->
-            <div class="flex-1 overflow-y-auto p-3 sm:p-4 relative bg-slate-100" style="background-image: linear-gradient(rgba(248, 250, 252, 0.95), rgba(248, 250, 252, 0.95)), url('./assets/img-20261217-wa0001.jpg'); background-size: cover; background-position: center; filter: grayscale(100%);">
-                <div id="chatMessages" class="absolute inset-0 p-3 sm:p-4 space-y-3 sm:space-y-4 overflow-y-auto" style="filter: none;">
+            <div class="flex-1 overflow-y-auto p-3 sm:p-4 relative bg-slate-100">
+                <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('./assets/img-20261217-wa0001.jpg'); filter: grayscale(100%); opacity: 0.15;"></div>
+                <div id="chatMessages" class="absolute inset-0 p-3 sm:p-4 space-y-3 sm:space-y-4 overflow-y-auto z-10">
                     <!-- Messages will load here -->
                 </div>
             </div>
