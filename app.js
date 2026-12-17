@@ -12,7 +12,9 @@ let defaultConfig = {
         let unsubscribeMessages = null;
         let currentRoomId = "lobby";
         let memoryStorage = {};
-        let activeRooms = [{ id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }];
+        let activeRooms = [
+            { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }
+        ];
         let roomMembersMap = {}; // Menyimpan data user (uid -> name) yang aktif di room
 
         window.openRoomModal = function() {
