@@ -309,6 +309,11 @@ let defaultConfig = {
                 let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
                 let snapshot = await getDocs(q);
                 
+                if (snapshot.empty) {
+                    alert("Tidak ada pesan untuk dibersihkan di room ini.");
+                    return;
+                }
+
                 let deletePromises = [];
                 snapshot.forEach(documentSnapshot => {
                     deletePromises.push(deleteDoc(doc(db, "messages", documentSnapshot.id)));
