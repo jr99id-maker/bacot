@@ -13,6 +13,7 @@ let defaultConfig = {
         let currentRoomId = "lobby";
         let memoryStorage = {};
         let activeRooms = [{ id: 'lobby', name: 'Lobby Utama' }];
+        let roomMembersMap = {}; // Menyimpan data user (uid -> name) yang aktif di room
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -83,16 +84,16 @@ let defaultConfig = {
 
         window.addRoomAdmin = function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
-            let uidInput = document.getElementById('newAdminUid');
-            if (!r || !uidInput) return;
-            let uid = uidInput.value.trim();
+            let uidSelect = document.getElementById('newAdminUid');
+            if (!r || !uidSelect) return;
+            let uid = uidSelect.value;
             if (!uid) return;
             if (!r.admins) r.admins = [r.creatorUid];
             if (!r.admins.includes(uid)) {
                 r.admins.push(uid);
                 saveRoomList();
                 renderAdminList(r);
-                uidInput.value = '';
+                uidSelect.value = '';
             }
         }
 
@@ -106,14 +107,26 @@ let defaultConfig = {
 
         function renderAdminList(r) {
             let container = document.getElementById('adminListDisplay');
-            if (!container) return;
+            let selectEl = document.getElementById('newAdminUid');
+            if (!container || !selectEl) return;
+            
             let admins = r.admins || [r.creatorUid];
             let html = '<div class="font-semibold text-slate-700">Daftar Admin:</div>';
             admins.forEach(adm => {
                 let isCreator = adm === r.creatorUid;
-                html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded"><span>${adm} ${isCreator ? '(Pembuat)' : ''}</span>${!isCreator ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700">×</button>` : ''}</div>`;
+                let memberName = roomMembersMap[adm] || adm;
+                html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${!isCreator ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700">×</button>` : ''}</div>`;
             });
             container.innerHTML = html;
+
+            // Render opsi dropdown member yang belum jadi admin
+            let selectHtml = '<option value="">Pilih member...</option>';
+            Object.keys(roomMembersMap).forEach(uid => {
+                if (!admins.includes(uid)) {
+                    selectHtml += `<option value="${uid}">${roomMembersMap[uid]}</option>`;
+                }
+            });
+            selectEl.innerHTML = selectHtml;
         }
 
         window.deleteCurrentActiveRoom = function() {
@@ -150,7 +163,6 @@ let defaultConfig = {
             let nameEl = document.getElementById('currentRoomName');
             if (nameEl) nameEl.textContent = roomName;
             
-            // Update active style di tombol room
             document.querySelectorAll('.room-btn').forEach(btn => {
                 if (btn.getAttribute('data-room') === roomId) {
                     btn.className = 'room-btn px-2.5 py-1 rounded-lg bg-orange-500 text-white font-medium shrink-0 transition';
@@ -158,6 +170,11 @@ let defaultConfig = {
                     btn.className = 'room-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition';
                 }
             });
+
+            roomMembersMap = {};
+            if (currentUser) {
+                roomMembersMap[currentUser.uid] = currentUser.displayName || 'Anda';
+            }
 
             loadMessages();
         };
@@ -275,6 +292,9 @@ let defaultConfig = {
                     let chatView = document.getElementById('chatView');
 
                     if (user) {
+                        if (currentUser) {
+                            roomMembersMap[currentUser.uid] = currentUser.displayName || 'Anda';
+                        }
                         userSection.innerHTML = `
                             <div class="flex items-center space-x-2">
                                 <img src="${user.photoURL || 'https://via.placeholder.com/150'}" class="w-8 h-8 rounded-full border border-slate-200">
@@ -332,6 +352,9 @@ let defaultConfig = {
             }
 
             docs.forEach(m => {
+                if (m.uid && m.name) {
+                    roomMembersMap[m.uid] = m.name;
+                }
                 let isMe = currentUser && m.uid === currentUser.uid;
                 html += `
                     <div class="flex items-start space-x-3 ${isMe ? 'flex-row-reverse space-x-reverse' : ''}">
@@ -373,7 +396,6 @@ let defaultConfig = {
                 renderMessagesList(docs);
             }, (err) => {
                 console.warn("Query with where failed, fallback to all messages:", err);
-                // Fallback jika index firestore belum ada
                 unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
                     let docs = [];
                     snapshot.forEach(docSnap => {
