@@ -35,7 +35,7 @@ let defaultConfig = {
             let nameInput = document.getElementById('editProfileName');
             let fileInput = document.getElementById('editProfilePhotoFile');
             if (nameInput && currentUser) nameInput.value = currentCustomProfile.name || currentUser.displayName || '';
-            if (fileInput) fileInput.value = ''; // reset file input
+            if (fileInput) fileInput.value = '';
             if (modal) modal.classList.remove('hidden');
         }
 
@@ -79,7 +79,7 @@ let defaultConfig = {
 
             if (fileInput && fileInput.files && fileInput.files[0]) {
                 let file = fileInput.files[0];
-                if (file.size > 1024 * 1024) { // Maksimal 1MB
+                if (file.size > 1024 * 1024) {
                     alert("Ukuran foto terlalu besar! Maksimal 1MB.");
                     return;
                 }
@@ -105,8 +105,11 @@ let defaultConfig = {
             userSection.innerHTML = `
                 <div class="flex items-center space-x-2">
                     <img src="${displayPhoto}" class="w-8 h-8 rounded-full border border-slate-200 object-cover">
-                    <span onclick="openProfileModal()" class="text-xs font-semibold text-slate-700 hidden sm:inline cursor-pointer hover:underline" title="Klik untuk edit profil">${displayName}</span>
-                    <button onclick="openProfileModal()" class="text-[11px] bg-slate-100 text-slate-600 px-2 py-1.5 rounded-lg hover:bg-slate-200 transition sm:hidden">Profil</button>
+                    <span class="text-xs font-semibold text-slate-700 hidden sm:inline truncate max-w-[100px]">${displayName}</span>
+                    <button onclick="openProfileModal()" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition flex items-center space-x-1" title="Setup Profil">
+                        <span>⚙️</span>
+                        <span class="hidden sm:inline">Setup</span>
+                    </button>
                     <button onclick="logout()" class="text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">Keluar</button>
                 </div>
             `;
@@ -436,7 +439,6 @@ let defaultConfig = {
                     let chatView = document.getElementById('chatView');
 
                     if (user) {
-                        // Cek apakah data user sudah ada di Firestore
                         try {
                             let userDocRef = doc(db, "users", user.uid);
                             let userSnap = await getDoc(userDocRef);
