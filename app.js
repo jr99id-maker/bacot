@@ -263,7 +263,8 @@ let defaultConfig = {
                     : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1';
                 
                 let isCreator = currentUser && r.creatorUid === currentUser.uid;
-                let showSettings = isCreator || r.id === 'lobby';
+                let isLobbyAdmin = currentUser && currentUser.email === 'jr99id@gmail.com';
+                let showSettings = isCreator || (r.id === 'lobby' && isLobbyAdmin);
                 
                 let settingsBtn = showSettings ? `<button onclick="event.stopPropagation(); openRoomSettingsFor('${r.id}')" class="ml-1 text-[10px] bg-black/10 hover:bg-black/20 px-1.5 py-0.5 rounded" title="Pengaturan Room">⚙️</button>` : '';
                 let deleteBtn = (isCreator && r.id !== 'lobby') ? `<span onclick="event.stopPropagation(); deleteRoom('${r.id}')" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold" title="Hapus Room">×</span>` : '';
