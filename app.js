@@ -193,6 +193,11 @@ let defaultConfig = {
             renderRoomList();
         }
 
+        window.openRoomSettingsFor = function(roomId) {
+            switchRoom(roomId, activeRooms.find(r => r.id === roomId)?.name || roomId);
+            openRoomSettings();
+        }
+
         function renderRoomList() {
             let container = document.getElementById('roomListContainer');
             if (!container) return;
@@ -204,7 +209,7 @@ let defaultConfig = {
                     : 'room-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium shrink-0 transition text-xs shadow-sm flex items-center space-x-1';
                 
                 let isCreator = currentUser && r.creatorUid === currentUser.uid;
-                let settingsBtn = (isActive && isCreator && r.id !== 'lobby') ? `<button onclick="event.stopPropagation(); openRoomSettings()" class="ml-1 text-[10px] bg-black/20 hover:bg-black/30 px-1.5 py-0.5 rounded">⚙️</button>` : '';
+                let settingsBtn = (isCreator && r.id !== 'lobby') ? `<button onclick="event.stopPropagation(); openRoomSettingsFor('${r.id}')" class="ml-1 text-[10px] bg-black/10 hover:bg-black/20 px-1.5 py-0.5 rounded">⚙️</button>` : '';
                 let deleteBtn = (isCreator && r.id !== 'lobby') ? `<span onclick="event.stopPropagation(); deleteRoom('${r.id}')" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold">×</span>` : '';
                 
                 html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${settingsBtn}${deleteBtn}</button>`;
