@@ -392,7 +392,7 @@ let defaultConfig = {
 
             activeRooms.forEach(r => {
                 if (keyword && !r.name.toLowerCase().includes(keyword)) {
-                    return; // Lewati jika tidak cocok dengan pencarian
+                    return;
                 }
 
                 let isActive = r.id === currentRoomId;
