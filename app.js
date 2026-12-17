@@ -597,7 +597,7 @@ let defaultConfig = {
             let { collection, onSnapshot } = window.firebaseApp;
             if (unsubscribeAllMessages) unsubscribeAllMessages();
 
-            window.globalLoadTime = Date.now();
+            window.globalLoadTime = window.globalLoadTime || Date.now();
             unsubscribeAllMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
                 let changes = snapshot.docChanges();
                 if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
@@ -607,9 +607,8 @@ let defaultConfig = {
                 changes.forEach(change => {
                     if (change.type === 'added') {
                         let data = change.doc.data();
-                        if (currentUser && data.uid !== currentUser.uid && data.createdAt > window.globalLoadTime) {
+                        if (currentUser && data.uid !== currentUser.uid) {
                             let msgRoomId = data.roomId || 'lobby';
-                            // Jangan beri notifikasi jika di lobby utama
                             if (msgRoomId !== 'lobby' && msgRoomId !== currentRoomId) {
                                 roomUnreadMap[msgRoomId] = true;
                                 renderRoomList();
