@@ -20,7 +20,7 @@ let defaultConfig = {
         ];
         let roomMembersMap = {};
         let allUsersMap = {};
-        let roomUnreadMap = {}; // Menyimpan status unread per room
+        let roomUnreadMap = {};
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -280,7 +280,6 @@ let defaultConfig = {
             container.innerHTML = html;
 
             let selectHtml = '<option value="">Pilih member...</option>';
-            // Gabungkan user dari roomMembersMap dan allUsersMap agar lengkap
             let combinedUsers = { ...roomMembersMap };
             Object.keys(allUsersMap).forEach(uid => {
                 combinedUsers[uid] = allUsersMap[uid].name;
@@ -351,7 +350,7 @@ let defaultConfig = {
 
         window.switchRoom = function(roomId, roomName) {
             currentRoomId = roomId;
-            roomUnreadMap[roomId] = false; // Reset unread badge for this room
+            roomUnreadMap[roomId] = false; // Mematikan status unread saat room dibuka
             let nameEl = document.getElementById('currentRoomName');
             if (nameEl) nameEl.textContent = roomName;
             
@@ -626,12 +625,10 @@ let defaultConfig = {
                                 roomUnreadMap[msgRoomId] = true;
                                 renderRoomList();
 
-                                // Cari nama room
                                 let targetRoom = activeRooms.find(x => x.id === msgRoomId);
                                 let roomName = targetRoom ? targetRoom.name : 'Room';
                                 let senderName = allUsersMap[data.uid]?.name || data.name || 'Seseorang';
 
-                                // Notifikasi browser dengan keterangan: "Si A mengirim pesan di room B"
                                 if (Notification.permission === 'granted') {
                                     new Notification(`${senderName} mengirim pesan di room ${roomName}`, {
                                         body: data.text,
