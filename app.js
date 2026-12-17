@@ -50,8 +50,8 @@ let defaultConfig = {
             let fileInput = document.getElementById('editProfilePhotoFile');
             let newName = nameInput ? nameInput.value.trim() : '';
 
-            if (!newName) {
-                alert("Nama tidak boleh kosong!");
+            if (!newName || newName.length < 5) {
+                alert("Nama minimal harus 5 karakter!");
                 return;
             }
 
