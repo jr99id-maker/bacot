@@ -10,12 +10,13 @@ let defaultConfig = {
 
         let app, db, auth, currentUser = null;
         let unsubscribeMessages = null;
+        let unsubscribeRooms = null;
         let currentRoomId = "lobby";
         let memoryStorage = {};
         let activeRooms = [
             { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] }
         ];
-        let roomMembersMap = {}; // Menyimpan data user (uid -> name) yang aktif di room
+        let roomMembersMap = {};
 
         window.openRoomModal = function() {
             let modal = document.getElementById('roomModal');
@@ -27,7 +28,7 @@ let defaultConfig = {
             if (modal) modal.classList.add('hidden');
         }
 
-        window.createNewRoom = function() {
+        window.createNewRoom = async function() {
             let input = document.getElementById('newRoomInput');
             if (!input || !currentUser) return;
             let roomName = input.value.trim();
@@ -39,25 +40,25 @@ let defaultConfig = {
                 name: roomName, 
                 type: 'public', 
                 creatorUid: currentUser.uid, 
-                admins: [currentUser.uid] 
+                admins: [currentUser.uid],
+                createdAt: Date.now()
             };
 
-            if (!activeRooms.some(r => r.id === roomId)) {
-                activeRooms.push(newRoomData);
-                saveRoomList();
+            try {
+                let { doc, setDoc } = window.firebaseApp;
+                await setDoc(doc(db, "rooms", roomId), newRoomData);
+                input.value = '';
+                closeRoomModal();
+                switchRoom(roomId, roomName);
+            } catch(e) {
+                alert("Gagal membuat room: " + e.message);
             }
-
-            input.value = '';
-            closeRoomModal();
-            switchRoom(roomId, roomName);
-            renderRoomList();
         };
 
         window.openRoomSettings = function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             if (!r) return;
             
-            // Cek hak akses: hanya pembuat atau admin (atau siapa saja jika lobby untuk demo)
             let isCreatorOrAdmin = currentUser && (r.creatorUid === currentUser.uid || (r.admins && r.admins.includes(currentUser.uid)) || r.id === 'lobby');
             if (!isCreatorOrAdmin && r.creatorUid !== 'system') {
                 alert("Hanya pembuat atau admin room yang dapat mengatur room ini.");
@@ -88,18 +89,27 @@ let defaultConfig = {
             if (modal) modal.classList.add('hidden');
         }
 
-        window.saveRoomSettings = function() {
+        window.saveRoomSettings = async function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             let typeEl = document.getElementById('settingsRoomType');
-            if (!r) return;
+            if (!r || r.id === 'lobby') return;
             r.type = typeEl ? typeEl.value : 'public';
-            saveRoomList();
-            closeRoomSettingsModal();
-            renderRoomList();
-            alert("Pengaturan room berhasil disimpan!");
+            
+            try {
+                let { doc, updateDoc } = window.firebaseApp;
+                await updateDoc(doc(db, "rooms", r.id), {
+                    type: r.type,
+                    admins: r.admins
+                });
+                closeRoomSettingsModal();
+                renderRoomList();
+                alert("Pengaturan room berhasil disimpan!");
+            } catch(e) {
+                alert("Gagal menyimpan pengaturan: " + e.message);
+            }
         }
 
-        window.addRoomAdmin = function() {
+        window.addRoomAdmin = async function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             let uidSelect = document.getElementById('newAdminUid');
             if (!r || !uidSelect) return;
@@ -108,18 +118,32 @@ let defaultConfig = {
             if (!r.admins) r.admins = [r.creatorUid];
             if (!r.admins.includes(uid)) {
                 r.admins.push(uid);
-                saveRoomList();
-                renderAdminList(r);
-                uidSelect.value = '';
+                try {
+                    let { doc, updateDoc } = window.firebaseApp;
+                    if (r.id !== 'lobby') {
+                        await updateDoc(doc(db, "rooms", r.id), { admins: r.admins });
+                    }
+                    renderAdminList(r);
+                    uidSelect.value = '';
+                } catch(e) {
+                    alert("Gagal menambah admin: " + e.message);
+                }
             }
         }
 
-        window.removeRoomAdmin = function(uid) {
+        window.removeRoomAdmin = async function(uid) {
             let r = activeRooms.find(x => x.id === currentRoomId);
             if (!r || uid === r.creatorUid) return;
             r.admins = r.admins.filter(a => a !== uid);
-            saveRoomList();
-            renderAdminList(r);
+            try {
+                let { doc, updateDoc } = window.firebaseApp;
+                if (r.id !== 'lobby') {
+                    await updateDoc(doc(db, "rooms", r.id), { admins: r.admins });
+                }
+                renderAdminList(r);
+            } catch(e) {
+                alert("Gagal mencabut admin: " + e.message);
+            }
         }
 
         function renderAdminList(r) {
@@ -132,7 +156,6 @@ let defaultConfig = {
 
             let html = '<div class="font-semibold text-slate-700 mb-1">Daftar Admin & Member Room:</div>';
             
-            // Render Admin
             html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-1">Admin:</div>';
             admins.forEach(adm => {
                 let isCreator = adm === r.creatorUid || adm === 'system';
@@ -140,7 +163,6 @@ let defaultConfig = {
                 html += `<div class="flex justify-between items-center bg-slate-50 px-2 py-1 rounded my-1"><span>${memberName} ${isCreator ? '(Pembuat)' : ''}</span>${(!isCreator && isUserAdminOrCreator) ? `<button onclick="removeRoomAdmin('${adm}')" class="text-red-500 font-bold hover:text-red-700 px-1" title="Cabut Admin">×</button>` : ''}</div>`;
             });
 
-            // Render Member Lainnya
             html += '<div class="text-[10px] uppercase font-bold text-slate-400 mt-2">Member Lainnya:</div>';
             let memberCount = 0;
             Object.keys(roomMembersMap).forEach(uid => {
@@ -157,7 +179,6 @@ let defaultConfig = {
 
             container.innerHTML = html;
 
-            // Render opsi dropdown member yang belum jadi admin
             let selectHtml = '<option value="">Pilih member...</option>';
             Object.keys(roomMembersMap).forEach(uid => {
                 if (!admins.includes(uid)) {
@@ -181,13 +202,12 @@ let defaultConfig = {
             }
             if (!confirm("Yakin ingin mengeluarkan member ini dari room?")) return;
 
-            // Hapus dari map member lokal
             delete roomMembersMap[uid];
             renderAdminList(r);
             alert("Member berhasil dikeluarkan dari room.");
         }
 
-        window.deleteCurrentActiveRoom = function() {
+        window.deleteCurrentActiveRoom = async function() {
             let r = activeRooms.find(x => x.id === currentRoomId);
             if (!r || r.id === 'lobby') return;
             if (!currentUser || r.creatorUid !== currentUser.uid) {
@@ -195,13 +215,18 @@ let defaultConfig = {
                 return;
             }
             if (!confirm("Yakin ingin menghapus room ini?")) return;
-            activeRooms = activeRooms.filter(x => x.id !== currentRoomId);
-            saveRoomList();
-            closeRoomSettingsModal();
-            switchRoom('lobby', 'Lobby Utama');
+            
+            try {
+                let { doc, deleteDoc } = window.firebaseApp;
+                await deleteDoc(doc(db, "rooms", r.id));
+                closeRoomSettingsModal();
+                switchRoom('lobby', 'Lobby Utama');
+            } catch(e) {
+                alert("Gagal menghapus room: " + e.message);
+            }
         }
 
-        window.deleteRoom = function(roomId) {
+        window.deleteRoom = async function(roomId) {
             let r = activeRooms.find(x => x.id === roomId);
             if (!r || roomId === 'lobby') return;
             if (!currentUser || r.creatorUid !== currentUser.uid) {
@@ -209,12 +234,15 @@ let defaultConfig = {
                 return;
             }
             if (!confirm("Yakin ingin menghapus room ini?")) return;
-            activeRooms = activeRooms.filter(x => x.id !== roomId);
-            saveRoomList();
-            if (currentRoomId === roomId) {
-                switchRoom('lobby', 'Lobby Utama');
-            } else {
-                renderRoomList();
+
+            try {
+                let { doc, deleteDoc } = window.firebaseApp;
+                await deleteDoc(doc(db, "rooms", roomId));
+                if (currentRoomId === roomId) {
+                    switchRoom('lobby', 'Lobby Utama');
+                }
+            } catch(e) {
+                alert("Gagal menghapus room: " + e.message);
             }
         };
 
@@ -232,55 +260,34 @@ let defaultConfig = {
             loadMessages();
         };
 
-        function saveRoomList() {
-            safeSetItem('ngebacot_rooms_list', JSON.stringify(activeRooms));
-        }
+        function loadRoomsFromFirebase() {
+            let { collection, onSnapshot } = window.firebaseApp;
+            if (unsubscribeRooms) unsubscribeRooms();
 
-        function loadRoomList() {
-            let saved = safeGetItem('ngebacot_rooms_list');
-            if (saved) {
-                try {
-                    let parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        let roomMap = new Map();
-                        activeRooms.forEach(r => roomMap.set(r.id, r));
-                        parsed.forEach(r => {
-                            if (r.name.toLowerCase() !== 'tes' && r.name.toLowerCase() !== 'halo') {
-                                roomMap.set(r.id, r);
-                            }
-                        });
-                        activeRooms = Array.from(roomMap.values());
+            unsubscribeRooms = onSnapshot(collection(db, "rooms"), (snapshot) => {
+                let roomsMap = new Map();
+                roomsMap.set('lobby', { id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] });
+
+                snapshot.forEach(docSnap => {
+                    let data = docSnap.data();
+                    if (data && data.id && data.name) {
+                        roomsMap.set(data.id, data);
                     }
-                } catch(e) {}
-            }
-            if (!activeRooms.some(r => r.id === 'lobby')) {
-                activeRooms.unshift({ id: 'lobby', name: 'Lobby Utama', creatorUid: 'system', type: 'public', admins: ['system'] });
-            }
-            renderRoomList();
+                });
+
+                activeRooms = Array.from(roomsMap.values());
+                renderRoomList();
+            }, (err) => {
+                console.warn("Gagal memuat room dari Firebase:", err);
+            });
         }
-
-        window.addEventListener('storage', (e) => {
-            if (e.key === 'ngebacot_rooms_list') {
-                loadRoomList();
-            }
-        });
-
-        // Sinkronisasi otomatis daftar room setiap 3 detik
-        setInterval(() => {
-            let saved = safeGetItem('ngebacot_rooms_list');
-            if (saved) {
-                try {
-                    let parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed) && parsed.length !== activeRooms.length) {
-                        loadRoomList();
-                    }
-                } catch(e) {}
-            }
-        }, 3000);
 
         window.openRoomSettingsFor = function(roomId) {
-            switchRoom(roomId, activeRooms.find(r => r.id === roomId)?.name || roomId);
-            openRoomSettings();
+            let r = activeRooms.find(x => x.id === roomId);
+            if (r) {
+                switchRoom(roomId, r.name);
+                openRoomSettings();
+            }
         }
 
         function renderRoomList() {
@@ -302,21 +309,6 @@ let defaultConfig = {
                 html += `<button onclick="switchRoom('${r.id}', '${r.name}')" data-room="${r.id}" class="${btnClass}"><span>${r.name}</span>${settingsBtn}${deleteBtn}</button>`;
             });
             container.innerHTML = html;
-        }
-
-        function safeGetItem(key) {
-            try {
-                return localStorage.getItem(key);
-            } catch (e) {
-                return memoryStorage[key] || null;
-            }
-        }
-
-        function safeSetItem(key, value) {
-            memoryStorage[key] = value;
-            try {
-                localStorage.setItem(key, value);
-            } catch (e) {}
         }
 
         function updateConnectionStatus(isOnline) {
@@ -343,7 +335,7 @@ let defaultConfig = {
             }
 
             try {
-                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, onSnapshot } = window.firebaseApp;
+                let { initializeApp, getFirestore, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } = window.firebaseApp;
                 
                 app = initializeApp(cfg);
                 db = getFirestore(app);
@@ -359,11 +351,9 @@ let defaultConfig = {
                     try {
                         await signInWithPopup(auth, provider);
                     } catch(e) {
-                        console.warn("Popup gagal/ditutup, beralih ke Redirect...", e);
                         try {
                             await signInWithRedirect(auth, provider);
                         } catch(err) {
-                            console.error("Login Redirect Error:", err);
                             alert("Gagal Login Google (" + err.code + "): " + err.message);
                         }
                     }
@@ -372,9 +362,7 @@ let defaultConfig = {
                 window.logout = async function() {
                     try {
                         await signOut(auth);
-                    } catch(e) {
-                        console.error(e);
-                    }
+                    } catch(e) {}
                 };
 
                 onAuthStateChanged(auth, (user) => {
@@ -396,18 +384,18 @@ let defaultConfig = {
                         `;
                         loginView.classList.add('hidden');
                         chatView.classList.remove('hidden');
-                        loadRoomList();
+                        loadRoomsFromFirebase();
                         loadMessages();
                     } else {
                         userSection.innerHTML = '';
                         loginView.classList.remove('hidden');
                         chatView.classList.add('hidden');
                         if (unsubscribeMessages) unsubscribeMessages();
+                        if (unsubscribeRooms) unsubscribeRooms();
                     }
                 });
 
             } catch(e) {
-                console.error("Gagal inisialisasi Firebase:", e);
                 updateConnectionStatus(false);
             }
         }
@@ -464,15 +452,6 @@ let defaultConfig = {
 
         function loadMessages() {
             let { collection, onSnapshot, query, where } = window.firebaseApp;
-            let cached = safeGetItem('ngebacot_messages_backup_' + currentRoomId);
-            if (cached) {
-                try {
-                    renderMessagesList(JSON.parse(cached));
-                } catch (e) {}
-            } else {
-                renderMessagesList([]);
-            }
-
             if (unsubscribeMessages) unsubscribeMessages();
             
             let q = query(collection(db, "messages"), where("roomId", "==", currentRoomId));
@@ -483,25 +462,10 @@ let defaultConfig = {
                     docs.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 docs.sort((a, b) => a.createdAt - b.createdAt);
-                safeSetItem('ngebacot_messages_backup_' + currentRoomId, JSON.stringify(docs));
                 updateConnectionStatus(true);
                 renderMessagesList(docs);
             }, (err) => {
-                console.warn("Query with where failed, fallback to all messages:", err);
-                unsubscribeMessages = onSnapshot(collection(db, "messages"), (snapshot) => {
-                    let docs = [];
-                    snapshot.forEach(docSnap => {
-                        let data = docSnap.data();
-                        if (!data.roomId || data.roomId === currentRoomId) {
-                            docs.push({ id: docSnap.id, ...data });
-                        }
-                    });
-                    docs.sort((a, b) => a.createdAt - b.createdAt);
-                    updateConnectionStatus(true);
-                    renderMessagesList(docs);
-                }, () => {
-                    updateConnectionStatus(false);
-                });
+                updateConnectionStatus(false);
             });
         }
 
